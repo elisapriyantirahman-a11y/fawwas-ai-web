@@ -207,7 +207,7 @@
       background: var(--topbar); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     }
 
-    .topbar-left { display: flex; align-items: center; gap: 10px; }
+    .topbar-left { display: flex; align-items: center; gap: 10px; overflow-x: auto; }
 
     .mode-switch {
       display: inline-flex; background: var(--surface); border: 1px solid var(--border);
@@ -233,7 +233,23 @@
       box-shadow: 0 4px 12px rgba(139, 92, 246, 0.4);
     }
 
-    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .mode-btn.active[data-mode="image"] {
+      background: linear-gradient(135deg, #06b6d4, #10b981);
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+    }
+
+    .gen-img-wrap {
+      display: flex; flex-direction: column; gap: 8px;
+    }
+
+    .gen-img {
+      width: 100%; max-width: 440px; border-radius: 12px;
+      border: 1px solid var(--border); display: block; background: rgba(0, 0, 0, 0.2);
+    }
+
+    .gen-img-caption { font-size: 12.5px; color: var(--muted); }
+
+    .topbar-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
     .status-pill {
       display: inline-flex; align-items: center; gap: 6px;
@@ -424,7 +440,7 @@
     .action-btn {
       background: transparent; border: none; color: var(--muted); font-size: 11.5px;
       cursor: pointer; padding: 3px 7px; border-radius: 6px; transition: background 0.15s, color 0.15s;
-      display: inline-flex; align-items: center; gap: 3px;
+      display: inline-flex; align-items: center; gap: 3px; text-decoration: none;
     }
 
     .action-btn:hover { background: var(--surface); color: var(--text); }
@@ -567,6 +583,7 @@
         <div class="mode-switch" role="tablist" aria-label="Pilih Mode Baiti">
           <button class="mode-btn active" data-mode="fast" title="Respon super cepat untuk chat harian">⚡ Baiti</button>
           <button class="mode-btn" data-mode="super" title="Pemikiran lebih dalam untuk tugas berat">🧠 Baiti Jannati</button>
+          <button class="mode-btn" data-mode="image" title="Buat gambar dari deskripsi teks">🎨 Gambar</button>
         </div>
       </div>
       <div class="topbar-right">
@@ -631,13 +648,16 @@
 
     // --- Mode Switcher ---
     function applyMode(mode) {
-      currentMode = mode === "super" ? "super" : "fast";
+      currentMode = ["super", "image"].includes(mode) ? mode : "fast";
       localStorage.setItem(MODE_KEY, currentMode);
       modeBtns.forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === currentMode));
-      inputEl.placeholder =
-        currentMode === "super"
-          ? "Tanyakan tugas kompleks ke Baiti Jannati..."
-          : "Tanyakan apa saja ke Baiti...";
+      if (currentMode === "super") {
+        inputEl.placeholder = "Tanyakan tugas kompleks ke Baiti Jannati...";
+      } else if (currentMode === "image") {
+        inputEl.placeholder = "Deskripsikan gambar yang ingin dibuat (cth: kucing astronot di bulan)...";
+      } else {
+        inputEl.placeholder = "Tanyakan apa saja ke Baiti...";
+      }
     }
     modeBtns.forEach((btn) => btn.addEventListener("click", () => applyMode(btn.dataset.mode)));
     applyMode(currentMode);
@@ -775,7 +795,7 @@
     }
     function getCurrentChat() { return chats.find((c) => c.id === currentChatId) || null; }
 
-    // --- Rich Markdown Parser (Tables, Code Blocks, Headings, Lists, Quotes) ---
+    // --- Rich Markdown Parser ---
     function renderInline(text) {
       let s = escapeHtml(text);
       s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -945,9 +965,9 @@
           <div class="welcome">
             <div class="welcome-logo">B</div>
             <h1>Halo! Aku Baiti</h1>
-            <p>Pilih <strong>⚡ Baiti</strong> untuk jawaban super cepat, atau <strong>🧠 Baiti Jannati</strong> untuk pemikiran mendalam. Mendukung <strong>tabel rapi</strong>, <strong>baca suara</strong>, <strong>dikte suara</strong>, dan <strong>backup data</strong>.</p>
+            <p>Pilih <strong>⚡ Baiti</strong> untuk jawaban super cepat, <strong>🧠 Baiti Jannati</strong> untuk pemikiran mendalam, atau <strong>🎨 Gambar</strong> untuk membuat gambar.</p>
             <div class="suggestions">
-              <button class="suggestion" data-prompt="Halo, kamu siapa?">
+              <button class="suggestion" data-prompt="Halo, siapa pengarang dan pembuatmu?">
                 <span class="suggestion-title">👋 Kenalan yuk</span>
                 <span class="suggestion-sub">Tanya siapa Baiti</span>
               </button>
@@ -995,6 +1015,36 @@
             e.target.textContent = "✅ Tersalin";
             setTimeout(() => (e.target.textContent = "📋 Salin"), 1400);
           });
+        } else if (msg.type === "image" && msg.imageUrl) {
+          const isLast = idx === chat.messages.length - 1;
+          row.innerHTML = `
+            <div class="avatar">B</div>
+            <div class="bubble-wrap">
+              <div class="bubble">
+                <div class="gen-img-wrap">
+                  <img class="gen-img" src="${escapeHtml(msg.imageUrl)}" alt="${escapeHtml(msg.prompt || "Gambar Baiti")}" loading="lazy" />
+                  <div class="gen-img-caption">Prompt: ${escapeHtml(msg.prompt || "")}</div>
+                </div>
+              </div>
+              <div class="msg-actions">
+                <span class="mode-tag">🎨 Baiti Studio</span>
+                <span class="time-tag">${formatTime(msg.ts)}</span>
+                <a class="action-btn" href="${escapeHtml(msg.imageUrl)}" target="_blank" rel="noopener noreferrer" download="baiti-gambar.png">⬇️ Unduh</a>
+                ${isLast && !isLoading ? '<button class="action-btn regen-btn">🔄 Buat Ulang</button>' : ""}
+              </div>
+            </div>
+          `;
+          const imgEl = row.querySelector(".gen-img");
+          imgEl.addEventListener("error", () => {
+            imgEl.replaceWith(Object.assign(document.createElement("div"), {
+              className: "gen-img-caption",
+              textContent: "⚠ Gambar gagal dimuat (server gambar gratis sedang sibuk / batas 45 detik). Coba klik Buat Ulang."
+            }));
+          });
+          const regenBtn = row.querySelector(".regen-btn");
+          if (regenBtn) regenBtn.addEventListener("click", () => regenerateLast());
+          messagesEl.appendChild(row);
+          return;
         } else {
           const isSuper = msg.mode === "super";
           const label = isSuper ? "🧠 Baiti Jannati" : "⚡ Baiti";
@@ -1107,13 +1157,51 @@
       }
     }
 
+    async function callImageApi(chat, promptText) {
+      abortController = new AbortController();
+      setLoadingState(true);
+      renderAll();
+
+      try {
+        const res = await fetch("/api/image", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: promptText }),
+          signal: abortController.signal,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Gagal membuat gambar.");
+        chat.messages.push({
+          role: "model",
+          type: "image",
+          imageUrl: data.imageUrl,
+          prompt: promptText,
+          text: "[Gambar] " + promptText,
+          mode: "image",
+          ts: Date.now(),
+        });
+      } catch (err) {
+        chat.messages.push({
+          role: "model", mode: "image", ts: Date.now(),
+          text: err.name === "AbortError"
+            ? "⏹ Pembuatan gambar dihentikan."
+            : "Maaf, gagal membuat gambar.\n\nDetail: **" + err.message + "**",
+        });
+      } finally {
+        abortController = null;
+        setLoadingState(false);
+        saveChats();
+        renderAll();
+      }
+    }
+
     async function sendMessage(text) {
       stopSpeaking();
       let chat = getCurrentChat();
       if (!chat) {
         chat = {
           id: String(Date.now()),
-          title: text.slice(0, 34) + (text.length > 34 ? "..." : ""),
+          title: (currentMode === "image" ? "🎨 " : "") + text.slice(0, 34) + (text.length > 34 ? "..." : ""),
           messages: [],
         };
         chats.unshift(chat);
@@ -1121,17 +1209,27 @@
       }
       chat.messages.push({ role: "user", text, ts: Date.now() });
       saveChats();
-      await callApi(chat, currentMode);
+      if (currentMode === "image") {
+        await callImageApi(chat, text);
+      } else {
+        await callApi(chat, currentMode);
+      }
     }
 
     async function regenerateLast() {
       const chat = getCurrentChat();
       if (!chat || chat.messages.length === 0 || isLoading) return;
       stopSpeaking();
-      if (chat.messages[chat.messages.length - 1].role === "model") {
+      const last = chat.messages[chat.messages.length - 1];
+      if (last.role === "model") {
         chat.messages.pop();
       }
-      await callApi(chat, currentMode);
+      const lastUser = [...chat.messages].reverse().find((m) => m.role === "user");
+      if (last.mode === "image" && lastUser) {
+        await callImageApi(chat, lastUser.text);
+      } else {
+        await callApi(chat, currentMode === "image" ? "fast" : currentMode);
+      }
     }
 
     // --- Export Chat ---
@@ -1142,7 +1240,7 @@
         return;
       }
       const md = chat.messages
-        .map((m) => `### ${m.role === "user" ? "Kamu" : m.mode === "super" ? "Baiti Jannati" : "Baiti"}\n${m.text}\n`)
+        .map((m) => `### ${m.role === "user" ? "Kamu" : m.mode === "super" ? "Baiti Jannati" : m.mode === "image" ? "Baiti Studio" : "Baiti"}\n${m.text}\n`)
         .join("\n---\n\n");
       const blob = new Blob([`# ${chat.title}\n\n${md}`], { type: "text/markdown;charset=utf-8" });
       const a = document.createElement("a");
@@ -1202,7 +1300,7 @@
           });
           chats.sort((a, b) => Number(b.id) - Number(a.id));
           if (data.theme === "light" || data.theme === "dark") applyTheme(data.theme);
-          if (data.mode === "fast" || data.mode === "super") applyMode(data.mode);
+          if (["fast", "super", "image"].includes(data.mode)) applyMode(data.mode);
           if (!currentChatId && chats.length > 0) currentChatId = chats[0].id;
           saveChats();
           renderAll();
