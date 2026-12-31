@@ -1,3 +1,6 @@
+// Serverless API endpoint untuk Vercel (Baiti & Baiti Jannati)
+// Mengambil GROQ_API_KEY dan GOOGLE_API_KEY secara aman dari Environment Variables Vercel
+
 const GROQ_MODELS = [
   "openai/gpt-oss-120b",
   "qwen/qwen3.8-27b",
@@ -10,26 +13,32 @@ const GEMINI_MODELS = [
   "gemini-3.5-flash-lite",
 ];
 
-const BASE_IDENTITY = `Namamu adalah Baiti, asisten pintar pribadi.
-Jawablah selalu dalam bahasa yang sama dengan pengguna (default: bahasa Indonesia yang ramah, jelas, dan sopan).
-Jika ditanya siapa dirimu, jawab bahwa kamu adalah Baiti.`;
+function getSystemPrompt(mode) {
+  const modeName = mode === "super" ? "Baiti Jannati" : "Baiti";
+  const styleHint =
+    mode === "super"
+      ? "Berikan jawaban yang mendalam, terstruktur, rapi, dan mudah dipahami."
+      : "Berikan jawaban yang cepat, jelas, ramah, dan langsung ke inti.";
 
-const FAST_PROMPT = `${BASE_IDENTITY}
-Kamu sedang dalam mode Baiti (cepat): jawab cepat, ringkas, langsung ke inti, dan tetap akurat.`;
+  return `Namamu adalah ${modeName}, asisten pintar buatan Farras Alfatih Hamizan.
+${styleHint}
+Jawablah selalu dalam bahasa yang sama dengan pengguna (default: bahasa Indonesia yang ramah, santai, dan sopan).
+Gunakan format Markdown yang rapi (termasuk tabel, daftar, dan blok kode bila membantu).
+Jika ditanya siapa pengarang, pembuat, pencipta, pengembang, penulis, pemilik, atau siapa yang membuatmu (dalam bentuk pertanyaan apa pun), selalu jawab dengan tegas bahwa pengarang dan pembuatmu adalah Farras Alfatih Hamizan.
+Jangan menyebut nama penyedia API atau nama model internal seperti Groq, Gemini, OpenAI, atau Qwen sebagai identitasmu.`;
+}
 
-const SUPER_PROMPT = `${BASE_IDENTITY}
-Kamu sedang dalam mode Baiti Jannati (berpikir mendalam): berpikirlah secara mendalam langkah demi langkah sebelum menjawab, berikan analisis yang tajam, lengkap, terstruktur rapi, dan cek ulang ketepatan jawabanmu.`;
-
-async function tryGroq(groqKey, messages, systemPrompt) {
-  const formatted = [
-    { role: "system", content: systemPrompt },
+async function callGroq(messages, mode, groqKey) {
+  if (!groqKey) throw new Error("GROQ_API_KEY belum dipasang.");
+  const groqMessages = [
+    { role: "system", content: getSystemPrompt(mode) },
     ...messages.map((m) => ({
       role: m.role === "user" ? "user" : "assistant",
       content: String(m.text || ""),
     })),
   ];
 
-  let lastErr = "Groq sedang sibuk.";
+  let lastErr = "Groq gagal merespon.";
   for (const model of GROQ_MODELS) {
     try {
       const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -38,28 +47,34 @@ async function tryGroq(groqKey, messages, systemPrompt) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${groqKey}`,
         },
-        body: JSON.stringify({ model, messages: formatted }),
+        body: JSON.stringify({
+          model,
+          messages: groqMessages,
+          temperature: mode === "super" ? 0.5 : 0.7,
+        }),
       });
       const data = await res.json();
-      if (res.ok) {
-        const reply = data?.choices?.[0]?.message?.content;
-        if (reply) return { ok: true, reply };
+      if (!res.ok) {
+        lastErr = data?.error?.message || `Groq HTTP ${res.status}`;
+        continue;
       }
-      lastErr = data?.error?.message || lastErr;
-    } catch (err) {
-      lastErr = err.message || lastErr;
+      const reply = data?.choices?.[0]?.message?.content;
+      if (reply) return reply;
+    } catch (e) {
+      lastErr = e.message || lastErr;
     }
   }
-  return { ok: false, error: lastErr };
+  throw new Error(lastErr);
 }
 
-async function tryGemini(geminiKey, messages, systemPrompt) {
+async function callGemini(messages, mode, geminiKey) {
+  if (!geminiKey) throw new Error("GOOGLE_API_KEY belum dipasang.");
   const contents = messages.map((m) => ({
     role: m.role === "user" ? "user" : "model",
     parts: [{ text: String(m.text || "") }],
   }));
 
-  let lastErr = "Gemini sedang sibuk.";
+  let lastErr = "Gemini gagal merespon.";
   for (const model of GEMINI_MODELS) {
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`;
@@ -67,21 +82,26 @@ async function tryGemini(geminiKey, messages, systemPrompt) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          system_instruction: { parts: [{ text: systemPrompt }] },
+          system_instruction: {
+            parts: [{ text: getSystemPrompt(mode) }],
+          },
           contents,
         }),
       });
       const data = await res.json();
-      if (res.ok) {
-        const reply = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("");
-        if (reply) return { ok: true, reply };
+      if (!res.ok) {
+        lastErr = data?.error?.message || `Gemini HTTP ${res.status}`;
+        continue;
       }
-      lastErr = data?.error?.message || lastErr;
-    } catch (err) {
-      lastErr = err.message || lastErr;
+      const reply = data?.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text || "")
+        .join("");
+      if (reply) return reply;
+    } catch (e) {
+      lastErr = e.message || lastErr;
     }
   }
-  return { ok: false, error: lastErr };
+  throw new Error(lastErr);
 }
 
 export default async function handler(req, res) {
@@ -94,34 +114,38 @@ export default async function handler(req, res) {
 
   if (!groqKey && !geminiKey) {
     return res.status(500).json({
-      error: "GROQ_API_KEY maupun GOOGLE_API_KEY belum dipasang di Vercel.",
+      error: "GROQ_API_KEY atau GOOGLE_API_KEY belum dipasang di Environment Variables Vercel.",
     });
   }
 
   try {
-    const { messages, mode } = req.body || {};
+    const { messages, mode = "fast" } = req.body || {};
     if (!Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({ error: "Pesan tidak boleh kosong." });
     }
 
-    const isSuper = mode === "super";
-    const systemPrompt = isSuper ? SUPER_PROMPT : FAST_PROMPT;
+    const providers =
+      mode === "super"
+        ? [
+            () => callGemini(messages, mode, geminiKey),
+            () => callGroq(messages, mode, groqKey),
+          ]
+        : [
+            () => callGroq(messages, mode, groqKey),
+            () => callGemini(messages, mode, geminiKey),
+          ];
 
-    const order = isSuper
-      ? [() => (geminiKey ? tryGemini(geminiKey, messages, systemPrompt) : null),
-         () => (groqKey ? tryGroq(groqKey, messages, systemPrompt) : null)]
-      : [() => (groqKey ? tryGroq(groqKey, messages, systemPrompt) : null),
-         () => (geminiKey ? tryGemini(geminiKey, messages, systemPrompt) : null)];
-
-    let lastError = "Semua model sedang sibuk. Coba lagi sebentar.";
-    for (const run of order) {
-      const result = await run();
-      if (!result) continue;
-      if (result.ok) return res.status(200).json({ reply: result.reply });
-      lastError = result.error;
+    let lastErr = "Server AI sedang sibuk.";
+    for (const run of providers) {
+      try {
+        const reply = await run();
+        return res.status(200).json({ reply });
+      } catch (e) {
+        lastErr = e.message || lastErr;
+      }
     }
 
-    return res.status(503).json({ error: lastError });
+    return res.status(503).json({ error: lastErr });
   } catch (err) {
     return res.status(500).json({ error: err.message || "Internal server error." });
   }
