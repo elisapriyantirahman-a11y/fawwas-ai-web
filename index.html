@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Baiti</title>
+  <title>Baiti Jannati</title>
   <style>
     :root {
       --bg: #080b14;
@@ -238,15 +238,11 @@
       box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
     }
 
-    .gen-img-wrap {
-      display: flex; flex-direction: column; gap: 8px;
-    }
-
+    .gen-img-wrap { display: flex; flex-direction: column; gap: 8px; }
     .gen-img {
       width: 100%; max-width: 440px; border-radius: 12px;
       border: 1px solid var(--border); display: block; background: rgba(0, 0, 0, 0.2);
     }
-
     .gen-img-caption { font-size: 12.5px; color: var(--muted); }
 
     .topbar-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
@@ -351,98 +347,59 @@
     }
 
     /* Rich Markdown styles */
-    .bubble h1, .bubble h2, .bubble h3 {
-      margin: 12px 0 6px; font-weight: 700; line-height: 1.35;
-    }
+    .bubble h1, .bubble h2, .bubble h3 { margin: 12px 0 6px; font-weight: 700; line-height: 1.35; }
     .bubble h1 { font-size: 1.25em; }
     .bubble h2 { font-size: 1.12em; }
     .bubble h3 { font-size: 1.03em; }
     .bubble h1:first-child, .bubble h2:first-child, .bubble h3:first-child { margin-top: 0; }
-
     .bubble p + p { margin-top: 8px; }
     .bubble ul, .bubble ol { margin: 8px 0 8px 22px; }
     .bubble li + li { margin-top: 4px; }
-
     .bubble blockquote {
-      border-left: 3px solid var(--accent-1);
-      padding: 6px 12px;
-      margin: 10px 0;
-      background: rgba(79, 140, 255, 0.08);
-      border-radius: 0 8px 8px 0;
-      color: var(--muted);
+      border-left: 3px solid var(--accent-1); padding: 6px 12px; margin: 10px 0;
+      background: rgba(79, 140, 255, 0.08); border-radius: 0 8px 8px 0; color: var(--muted);
     }
-
-    .bubble hr {
-      border: none; border-top: 1px solid var(--border); margin: 12px 0;
-    }
-
+    .bubble hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
     .bubble a { color: #60a5fa; text-decoration: underline; }
-
     .bubble code {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       background: rgba(99, 102, 241, 0.2); padding: 2px 6px; border-radius: 5px; font-size: 0.9em;
     }
 
-    /* Code block with header + copy button */
     .code-card {
       margin: 10px 0; border-radius: 11px; overflow: hidden;
       border: 1px solid rgba(148, 163, 184, 0.2); background: var(--code-bg);
     }
-
     .code-head {
       display: flex; align-items: center; justify-content: space-between;
       padding: 6px 12px; background: rgba(255, 255, 255, 0.06);
       font-size: 11.5px; color: #94a3b8;
     }
-
     .code-copy-btn {
       background: rgba(255, 255, 255, 0.08); border: none; color: #e2e8f0;
       font-size: 11px; padding: 3px 8px; border-radius: 6px; cursor: pointer;
     }
-
     .code-copy-btn:hover { background: rgba(79, 140, 255, 0.45); }
-
     .code-card pre {
       margin: 0; padding: 12px 14px; overflow-x: auto; color: #e2e8f0;
       font-size: 13px; line-height: 1.5; background: transparent;
     }
-
     .code-card pre code { background: none; padding: 0; }
 
-    /* Responsive Tables */
-    .table-wrap {
-      overflow-x: auto; margin: 10px 0; border-radius: 10px;
-      border: 1px solid var(--border);
-    }
-
-    .bubble table {
-      width: 100%; border-collapse: collapse; font-size: 13.5px;
-    }
-
-    .bubble th, .bubble td {
-      padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border);
-    }
-
-    .bubble th {
-      background: rgba(79, 140, 255, 0.14); font-weight: 700; white-space: nowrap;
-    }
-
+    .table-wrap { overflow-x: auto; margin: 10px 0; border-radius: 10px; border: 1px solid var(--border); }
+    .bubble table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .bubble th, .bubble td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    .bubble th { background: rgba(79, 140, 255, 0.14); font-weight: 700; white-space: nowrap; }
     .bubble tbody tr:nth-child(even) { background: var(--table-stripe); }
     .bubble tbody tr:last-child td { border-bottom: none; }
 
-    /* Action buttons under message */
-    .msg-actions {
-      display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 0 4px;
-    }
-
+    .msg-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 0 4px; }
     .mode-tag, .time-tag { font-size: 11px; color: var(--muted); }
-
     .action-btn {
       background: transparent; border: none; color: var(--muted); font-size: 11.5px;
       cursor: pointer; padding: 3px 7px; border-radius: 6px; transition: background 0.15s, color 0.15s;
       display: inline-flex; align-items: center; gap: 3px; text-decoration: none;
     }
-
     .action-btn:hover { background: var(--surface); color: var(--text); }
     .action-btn.speaking { color: #38bdf8; background: rgba(56, 189, 248, 0.14); }
 
@@ -458,7 +415,6 @@
 
     /* Composer */
     .composer-wrap { padding: 10px 18px 18px; }
-
     .composer {
       max-width: 820px; margin: 0 auto; background: var(--surface);
       backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
@@ -466,17 +422,14 @@
       padding: 8px 10px 8px 16px; display: flex; align-items: flex-end; gap: 8px;
       box-shadow: var(--shadow); transition: border-color 0.18s ease, box-shadow 0.18s ease;
     }
-
     .composer:focus-within {
       border-color: var(--accent-1);
       box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.18), var(--shadow);
     }
-
     .composer textarea {
       flex: 1; background: transparent; border: none; outline: none; color: var(--text);
       font-size: 14.5px; font-family: inherit; resize: none; max-height: 160px; padding: 9px 0; line-height: 1.5;
     }
-
     .composer textarea::placeholder { color: var(--muted); }
 
     .mic-btn {
@@ -484,7 +437,6 @@
       background: transparent; color: var(--muted); font-size: 16px; cursor: pointer;
       display: grid; place-items: center; flex-shrink: 0; transition: all 0.15s;
     }
-
     .mic-btn:hover { background: var(--surface-hover); color: var(--text); }
     .mic-btn.recording {
       color: #fff; background: var(--danger); border-color: var(--danger);
@@ -498,7 +450,6 @@
       flex-shrink: 0; box-shadow: 0 6px 16px rgba(79, 140, 255, 0.35);
       transition: transform 0.15s ease, opacity 0.15s ease;
     }
-
     .send-btn.stop { background: linear-gradient(135deg, #ef4444, #f97316); }
     .send-btn:hover { transform: translateY(-1px); }
 
@@ -518,10 +469,8 @@
       background: #0f172a; color: #f8fafc; border: 1px solid var(--border-strong);
       padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 500;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); opacity: 0; pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.2s ease; z-index: 100;
-      white-space: nowrap;
+      transition: opacity 0.2s ease, transform 0.2s ease; z-index: 100; white-space: nowrap;
     }
-
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     .backdrop { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); z-index: 25; }
@@ -547,7 +496,7 @@
     <div class="brand">
       <div class="brand-logo">B</div>
       <div>
-        <div class="brand-name">Baiti</div>
+        <div class="brand-name">Baiti Jannati</div>
         <div class="brand-sub">Asisten Pintar Pribadi</div>
       </div>
     </div>
@@ -572,7 +521,7 @@
         <button class="mini-btn" id="importBtn" title="Pulihkan riwayat dari file JSON">📂 Pulihkan</button>
         <input type="file" id="importInput" accept=".json,application/json" hidden />
       </div>
-      <span>© 2026 Baiti</span>
+      <span>© 2026 Baiti Jannati</span>
     </div>
   </aside>
 
@@ -580,9 +529,9 @@
     <header class="topbar">
       <div class="topbar-left">
         <button class="icon-btn menu-btn" id="menuBtn" aria-label="Menu">☰</button>
-        <div class="mode-switch" role="tablist" aria-label="Pilih Mode Baiti">
-          <button class="mode-btn active" data-mode="fast" title="Respon super cepat untuk chat harian">⚡ Baiti</button>
-          <button class="mode-btn" data-mode="super" title="Pemikiran lebih dalam untuk tugas berat">🧠 Baiti Jannati</button>
+        <div class="mode-switch" role="tablist" aria-label="Pilih Mode Baiti Jannati">
+          <button class="mode-btn active" data-mode="fast" title="Respon super cepat untuk chat harian">⚡ Baiti Jannati</button>
+          <button class="mode-btn" data-mode="super" title="Pemikiran lebih dalam untuk tugas berat">🧠 Baiti Jannati Super</button>
           <button class="mode-btn" data-mode="image" title="Buat gambar dari deskripsi teks">🎨 Gambar</button>
         </div>
       </div>
@@ -597,11 +546,11 @@
     <div class="composer-wrap">
       <form class="composer" id="chatForm">
         <button type="button" class="mic-btn" id="micBtn" title="Dikte suara (Bahasa Indonesia)" aria-label="Rekam suara">🎙️</button>
-        <textarea id="input" rows="1" placeholder="Tanyakan apa saja ke Baiti..."></textarea>
+        <textarea id="input" rows="1" placeholder="Tanyakan apa saja ke Baiti Jannati..."></textarea>
         <button type="submit" class="send-btn" id="sendBtn" aria-label="Kirim">➤</button>
       </form>
       <div class="composer-meta">
-        <span>Baiti dapat membuat kesalahan. Periksa kembali informasi penting.</span>
+        <span>Baiti Jannati dapat membuat kesalahan. Periksa kembali informasi penting.</span>
         <span id="charCount">0 huruf</span>
       </div>
     </div>
@@ -652,11 +601,11 @@
       localStorage.setItem(MODE_KEY, currentMode);
       modeBtns.forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === currentMode));
       if (currentMode === "super") {
-        inputEl.placeholder = "Tanyakan tugas kompleks ke Baiti Jannati...";
+        inputEl.placeholder = "Tanyakan tugas kompleks ke Baiti Jannati Super...";
       } else if (currentMode === "image") {
         inputEl.placeholder = "Deskripsikan gambar yang ingin dibuat (cth: kucing astronot di bulan)...";
       } else {
-        inputEl.placeholder = "Tanyakan apa saja ke Baiti...";
+        inputEl.placeholder = "Tanyakan apa saja ke Baiti Jannati...";
       }
     }
     modeBtns.forEach((btn) => btn.addEventListener("click", () => applyMode(btn.dataset.mode)));
@@ -707,10 +656,7 @@
         alert("Browser kamu belum mendukung fitur baca suara.");
         return;
       }
-      if (speakingIndex === idx) {
-        stopSpeaking();
-        return;
-      }
+      if (speakingIndex === idx) { stopSpeaking(); return; }
       stopSpeaking();
       const utter = new SpeechSynthesisUtterance(stripMarkdownForSpeech(text));
       utter.lang = "id-ID";
@@ -836,11 +782,7 @@
 
         if (!line.trim()) { i++; continue; }
 
-        if (/^\s*([-*_]){3,}\s*$/.test(line)) {
-          out.push("<hr>");
-          i++;
-          continue;
-        }
+        if (/^\s*([-*_]){3,}\s*$/.test(line)) { out.push("<hr>"); i++; continue; }
 
         if (
           line.includes("|") &&
@@ -964,12 +906,12 @@
         messagesEl.innerHTML = `
           <div class="welcome">
             <div class="welcome-logo">B</div>
-            <h1>Halo! Aku Baiti</h1>
-            <p>Pilih <strong>⚡ Baiti</strong> untuk jawaban super cepat, <strong>🧠 Baiti Jannati</strong> untuk pemikiran mendalam, atau <strong>🎨 Gambar</strong> untuk membuat gambar.</p>
+            <h1>Halo! Aku Baiti Jannati</h1>
+            <p>Pilih <strong>⚡ Baiti Jannati</strong> untuk jawaban super cepat, <strong>🧠 Baiti Jannati Super</strong> untuk pemikiran mendalam, atau <strong>🎨 Gambar</strong> untuk membuat gambar.</p>
             <div class="suggestions">
               <button class="suggestion" data-prompt="Halo, siapa pengarang dan pembuatmu?">
                 <span class="suggestion-title">👋 Kenalan yuk</span>
-                <span class="suggestion-sub">Tanya siapa Baiti</span>
+                <span class="suggestion-sub">Tanya siapa Baiti Jannati</span>
               </button>
               <button class="suggestion" data-prompt="Buatkan tabel perbandingan 4 bahasa pemrograman populer untuk pemula beserta kelebihan dan kegunaannya.">
                 <span class="suggestion-title">📊 Contoh tabel rapi</span>
@@ -1022,14 +964,14 @@
             <div class="bubble-wrap">
               <div class="bubble">
                 <div class="gen-img-wrap">
-                  <img class="gen-img" src="${escapeHtml(msg.imageUrl)}" alt="${escapeHtml(msg.prompt || "Gambar Baiti")}" loading="lazy" />
+                  <img class="gen-img" src="${escapeHtml(msg.imageUrl)}" alt="${escapeHtml(msg.prompt || "Gambar Baiti Jannati")}" loading="lazy" />
                   <div class="gen-img-caption">Prompt: ${escapeHtml(msg.prompt || "")}</div>
                 </div>
               </div>
               <div class="msg-actions">
-                <span class="mode-tag">🎨 Baiti Studio</span>
+                <span class="mode-tag">🎨 Baiti Jannati Studio</span>
                 <span class="time-tag">${formatTime(msg.ts)}</span>
-                <a class="action-btn" href="${escapeHtml(msg.imageUrl)}" target="_blank" rel="noopener noreferrer" download="baiti-gambar.png">⬇️ Unduh</a>
+                <a class="action-btn" href="${escapeHtml(msg.imageUrl)}" target="_blank" rel="noopener noreferrer" download="baiti-jannati-gambar.png">⬇️ Unduh</a>
                 ${isLast && !isLoading ? '<button class="action-btn regen-btn">🔄 Buat Ulang</button>' : ""}
               </div>
             </div>
@@ -1047,7 +989,7 @@
           return;
         } else {
           const isSuper = msg.mode === "super";
-          const label = isSuper ? "🧠 Baiti Jannati" : "⚡ Baiti";
+          const label = isSuper ? "🧠 Baiti Jannati Super" : "⚡ Baiti Jannati";
           const isLast = idx === chat.messages.length - 1;
           row.innerHTML = `
             <div class="avatar ${isSuper ? "super" : ""}">B</div>
@@ -1078,9 +1020,7 @@
             });
           });
           const regenBtn = row.querySelector(".regen-btn");
-          if (regenBtn) {
-            regenBtn.addEventListener("click", () => regenerateLast());
-          }
+          if (regenBtn) regenBtn.addEventListener("click", () => regenerateLast());
         }
         messagesEl.appendChild(row);
       });
@@ -1221,9 +1161,7 @@
       if (!chat || chat.messages.length === 0 || isLoading) return;
       stopSpeaking();
       const last = chat.messages[chat.messages.length - 1];
-      if (last.role === "model") {
-        chat.messages.pop();
-      }
+      if (last.role === "model") chat.messages.pop();
       const lastUser = [...chat.messages].reverse().find((m) => m.role === "user");
       if (last.mode === "image" && lastUser) {
         await callImageApi(chat, lastUser.text);
@@ -1240,12 +1178,12 @@
         return;
       }
       const md = chat.messages
-        .map((m) => `### ${m.role === "user" ? "Kamu" : m.mode === "super" ? "Baiti Jannati" : m.mode === "image" ? "Baiti Studio" : "Baiti"}\n${m.text}\n`)
+        .map((m) => `### ${m.role === "user" ? "Kamu" : m.mode === "super" ? "Baiti Jannati Super" : m.mode === "image" ? "Baiti Jannati Studio" : "Baiti Jannati"}\n${m.text}\n`)
         .join("\n---\n\n");
       const blob = new Blob([`# ${chat.title}\n\n${md}`], { type: "text/markdown;charset=utf-8" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `baiti-chat-${Date.now()}.md`;
+      a.download = `baiti-jannati-chat-${Date.now()}.md`;
       a.click();
       URL.revokeObjectURL(a.href);
       showToast("📥 Obrolan berhasil diunduh");
@@ -1254,7 +1192,7 @@
     // --- Backup & Restore All Data (JSON) ---
     backupBtn.addEventListener("click", () => {
       const payload = {
-        app: "Baiti",
+        app: "Baiti Jannati",
         version: 1,
         exportedAt: new Date().toISOString(),
         theme: document.documentElement.getAttribute("data-theme") || "dark",
@@ -1265,7 +1203,7 @@
       const dateStr = new Date().toISOString().slice(0, 10);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `baiti-backup-${dateStr}.json`;
+      a.download = `baiti-jannati-backup-${dateStr}.json`;
       a.click();
       URL.revokeObjectURL(a.href);
       showToast(`💾 ${chats.length} obrolan dibackup`);
@@ -1280,13 +1218,10 @@
       reader.onload = () => {
         try {
           const data = JSON.parse(String(reader.result || "{}"));
-          if (!Array.isArray(data.chats)) {
-            throw new Error("Format file tidak sesuai.");
-          }
+          if (!Array.isArray(data.chats)) throw new Error("Format file tidak sesuai.");
           const replaceAll = chats.length > 0 && confirm(
             `Ditemukan ${data.chats.length} obrolan di file backup.\n\nKlik OK untuk MENGGABUNGKAN dengan riwayat saat ini, atau Cancel untuk batal.`
           ) ? false : null;
-
           if (replaceAll === null && chats.length > 0) return;
 
           const existingIds = new Set(chats.map((c) => c.id));
@@ -1344,7 +1279,7 @@
 
     clearAllBtn.addEventListener("click", () => {
       if (chats.length === 0) return;
-      if (confirm("Hapus semua riwayat obrolan Baiti?")) {
+      if (confirm("Hapus semua riwayat obrolan Baiti Jannati?")) {
         stopSpeaking();
         chats = [];
         currentChatId = null;
