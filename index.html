@@ -640,6 +640,7 @@
   </main>
 
   <script>
+    const APP_VERSION = "2026-12-31.2";
     const STORAGE_KEY = "baiti_ai_chats_v1";
     const THEME_KEY = "baiti_ai_theme";
     const MODE_KEY = "baiti_ai_mode";
@@ -1514,6 +1515,31 @@
       toggleSidebar(false);
       renderAll();
       inputEl.focus();
+    });
+
+    // --- Auto-cek update versi baru agar pengunjung tidak perlu manual refresh ---
+    function handleVersionUpdate(serverVersion) {
+      if (!serverVersion || serverVersion === APP_VERSION) return;
+      const triedKey = "baiti_reloaded_for_version";
+      if (sessionStorage.getItem(triedKey) === serverVersion) return;
+      sessionStorage.setItem(triedKey, serverVersion);
+      saveChats();
+      showToast("✨ Update baru tersedia! Memuat versi terbaru...");
+      setTimeout(() => window.location.reload(), 900);
+    }
+
+    async function checkForAppUpdate() {
+      try {
+        const res = await fetch("/api/chat?v=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        handleVersionUpdate(data?.version);
+      } catch {}
+    }
+
+    checkForAppUpdate();
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") checkForAppUpdate();
     });
 
     renderAll();
