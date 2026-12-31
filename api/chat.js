@@ -1,7 +1,7 @@
 // Serverless API endpoint untuk Vercel (Baiti Jannati & Baiti Jannati Super)
 // Mendukung chat teks (Groq + Gemini fallback), pencarian web real-time (Google Search Grounding),
-// tanggal otomatis (WIB), kirim foto/screenshot (Gemini Vision), serta pengamanan dasar
-// (rate limit per IP, cek Origin, validasi & batas panjang riwayat chat)
+// tanggal otomatis (WIB), kirim foto/screenshot (Gemini Vision), pengamanan dasar,
+// catatan update terbaru, dan pengecekan versi otomatis
 
 const GROQ_MODELS = [
   "openai/gpt-oss-120b",
@@ -14,6 +14,9 @@ const GEMINI_MODELS = [
   "gemini-3.8-flash",
   "gemini-3.5-flash-lite",
 ];
+
+// Versi aplikasi (naikkan angka ini setiap kali merilis update baru agar browser pengunjung auto-refresh)
+const APP_VERSION = "2026-12-31.2";
 
 // Pengaturan keamanan & batas pemakaian
 const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 menit
@@ -137,7 +140,15 @@ Gunakan format Markdown yang rapi (termasuk tabel, daftar, dan blok kode bila me
 Jika ditanya siapa pengarang, pembuat, pencipta, pengembang, penulis, pemilik, atau siapa yang membuatmu (dalam bentuk pertanyaan apa pun), selalu jawab dengan tegas bahwa pengarang dan pembuatmu adalah Farras Alfatih Hamizan.
 Jangan menyebut nama penyedia API atau nama model internal seperti Groq, Gemini, OpenAI, atau Qwen sebagai identitasmu.
 Jika pengguna meminta dibuatkan, digambarkan, atau didesainkan sebuah gambar/ilustrasi/foto, jawab dengan ramah bahwa kamu siap membuatnya dan arahkan pengguna untuk menekan tombol "🎨 Buat Gambar Sekarang" di bawah pesan ini (atau menu 🎨 Gambar di bagian atas), lalu WAJIB akhiri jawabanmu di baris paling terakhir dengan format persis:
-[IMAGE_PROMPT: deskripsi gambar singkat dan jelas dalam bahasa Inggris]`;
+[IMAGE_PROMPT: deskripsi gambar singkat dan jelas dalam bahasa Inggris]
+
+Catatan update terbaru Baiti Jannati (versi ${APP_VERSION}) — gunakan info ini jika pengguna bertanya "update apa yang baru?", "fitur baru apa?", atau "tadi abis diubah apa?":
+1. Pencarian web real-time & tanggal/jam otomatis (WIB) di mode 🧠 Baiti Jannati Super (dan otomatis aktif di mode cepat saat menanyakan berita/info terbaru) lengkap dengan link Sumber Web.
+2. Keamanan diperkuat: perbaikan celah XSS pada tautan/tanda kutip, batas 12 pesan/menit per IP, pemeriksaan asal situs (Origin), pembatasan ukuran & validasi riwayat chat di server, serta header keamanan situs (anti-embed di web lain).
+3. Pembaruan otomatis (auto-refresh): pengunjung langsung mendapatkan versi terbaru tanpa perlu menekan Ctrl + Shift + R.
+4. Kirim foto & tempel screenshot langsung (Ctrl + V) dengan kompresi otomatis.
+5. Tombol pintas "🎨 Buat Gambar Sekarang" saat meminta gambar di chat biasa, serta perbaikan ejaan & terjemahan otomatis deskripsi gambar ke bahasa Inggris.
+6. Identitas resmi diperbarui ke Baiti Jannati, Baiti Jannati Super, dan Baiti Jannati Studio karya Farras Alfatih Hamizan.`;
 }
 
 function parseDataUrl(dataUrl) {
@@ -284,6 +295,13 @@ async function callGemini(messages, mode, geminiKey, useSearch = false) {
 export default async function handler(req, res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("X-App-Version", APP_VERSION);
+  res.setHeader("Cache-Control", "no-store");
+
+  // GET hanya mengembalikan nomor versi aplikasi agar browser tahu kalau ada update baru
+  if (req.method === "GET") {
+    return res.status(200).json({ version: APP_VERSION });
+  }
 
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Gunakan metode POST." });
