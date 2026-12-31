@@ -1,5 +1,5 @@
 // Serverless API endpoint untuk Vercel (Baiti Jannati & Baiti Jannati Super)
-// Mendukung chat teks (Groq + Gemini fallback) & kirim foto/screenshot (Gemini Vision)
+// Mendukung chat teks (Groq + Gemini fallback), kirim foto (Gemini Vision), & tombol buat gambar otomatis
 
 const GROQ_MODELS = [
   "openai/gpt-oss-120b",
@@ -25,7 +25,9 @@ ${styleHint}
 Jawablah selalu dalam bahasa yang sama dengan pengguna (default: bahasa Indonesia yang ramah, santai, dan sopan).
 Gunakan format Markdown yang rapi (termasuk tabel, daftar, dan blok kode bila membantu).
 Jika ditanya siapa pengarang, pembuat, pencipta, pengembang, penulis, pemilik, atau siapa yang membuatmu (dalam bentuk pertanyaan apa pun), selalu jawab dengan tegas bahwa pengarang dan pembuatmu adalah Farras Alfatih Hamizan.
-Jangan menyebut nama penyedia API atau nama model internal seperti Groq, Gemini, OpenAI, atau Qwen sebagai identitasmu.`;
+Jangan menyebut nama penyedia API atau nama model internal seperti Groq, Gemini, OpenAI, atau Qwen sebagai identitasmu.
+Jika pengguna meminta dibuatkan, digambarkan, atau didesainkan sebuah gambar/ilustrasi/foto, jawab dengan ramah bahwa kamu siap membuatnya dan arahkan pengguna untuk menekan tombol "🎨 Buat Gambar Sekarang" di bawah pesan ini (atau menu 🎨 Gambar di bagian atas), lalu WAJIB akhiri jawabanmu di baris paling terakhir dengan format persis:
+[IMAGE_PROMPT: deskripsi gambar singkat dan jelas dalam bahasa Inggris]`;
 }
 
 function parseDataUrl(dataUrl) {
@@ -153,7 +155,6 @@ export default async function handler(req, res) {
 
     const hasImage = messages.some((m) => Boolean(m.imageData));
 
-    // Jika ada foto/screenshot, wajib utamakan Gemini Vision agar gambar terbaca
     const providers =
       hasImage || mode === "super"
         ? [
