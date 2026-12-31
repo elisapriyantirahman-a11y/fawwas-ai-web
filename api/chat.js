@@ -1,6 +1,7 @@
 // Serverless API endpoint untuk Vercel (Baiti Jannati & Baiti Jannati Super)
 // Mendukung chat teks (Groq + Gemini fallback), pencarian web real-time (Google Search Grounding),
-// tanggal otomatis (WIB), dan kirim foto/screenshot (Gemini Vision)
+// tanggal otomatis (WIB), kirim foto/screenshot (Gemini Vision), serta pengamanan dasar
+// (rate limit per IP, cek Origin, validasi & batas panjang riwayat chat)
 
 const GROQ_MODELS = [
   "openai/gpt-oss-120b",
@@ -13,6 +14,86 @@ const GEMINI_MODELS = [
   "gemini-3.8-flash",
   "gemini-3.5-flash-lite",
 ];
+
+// Pengaturan keamanan & batas pemakaian
+const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 menit
+const RATE_LIMIT_MAX_REQ = 12; // maks 12 pesan per IP per menit
+const MAX_MESSAGES = 20; // maks 20 pesan riwayat terakhir
+const MAX_TEXT_LENGTH = 4000; // maks 4.000 karakter per pesan
+const MAX_IMAGE_CHARS = 3_000_000; // maks ~2.2 MB gambar base64
+const ALLOWED_ROLES = new Set(["user", "assistant", "model"]);
+
+const rateStore = new Map();
+
+function getClientIp(req) {
+  const fwd = req.headers?.["x-forwarded-for"];
+  if (typeof fwd === "string" && fwd.trim()) {
+    return fwd.split(",")[0].trim();
+  }
+  return req.headers?.["x-real-ip"] || req.socket?.remoteAddress || "unknown";
+}
+
+function checkRateLimit(ip) {
+  const now = Date.now();
+  const entry = rateStore.get(ip);
+  if (!entry || now - entry.start > RATE_LIMIT_WINDOW_MS) {
+    rateStore.set(ip, { start: now, count: 1 });
+    if (rateStore.size > 500) {
+      for (const [k, v] of rateStore.entries()) {
+        if (now - v.start > RATE_LIMIT_WINDOW_MS) rateStore.delete(k);
+      }
+    }
+    return true;
+  }
+  if (entry.count >= RATE_LIMIT_MAX_REQ) return false;
+  entry.count += 1;
+  return true;
+}
+
+function isAllowedOrigin(req) {
+  const origin = req.headers?.origin;
+  if (!origin) return true;
+  try {
+    const originHost = new URL(origin).host;
+    const serverHost = req.headers?.["x-forwarded-host"] || req.headers?.host || "";
+    if (serverHost && originHost === serverHost) return true;
+    if (originHost === "localhost" || originHost.startsWith("localhost:")) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function sanitizeMessages(rawMessages) {
+  if (!Array.isArray(rawMessages) || rawMessages.length === 0) return null;
+
+  const sliced = rawMessages.slice(-MAX_MESSAGES);
+  const clean = [];
+
+  for (const m of sliced) {
+    if (!m || typeof m !== "object") continue;
+    const role = ALLOWED_ROLES.has(m.role) ? (m.role === "model" ? "assistant" : m.role) : null;
+    if (!role) continue;
+
+    const text = typeof m.text === "string" ? m.text.slice(0, MAX_TEXT_LENGTH) : "";
+    let imageData = null;
+    if (
+      role === "user" &&
+      typeof m.imageData === "string" &&
+      m.imageData.length <= MAX_IMAGE_CHARS &&
+      /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(m.imageData)
+    ) {
+      imageData = m.imageData;
+    }
+
+    if (!text.trim() && !imageData) continue;
+    clean.push({ role, text, imageData });
+  }
+
+  if (clean.length === 0) return null;
+  if (clean[clean.length - 1].role !== "user") return null;
+  return clean;
+}
 
 function getCurrentDateWIB() {
   try {
@@ -74,7 +155,7 @@ function extractSources(candidate) {
   const links = [];
   for (const chunk of chunks) {
     const uri = chunk?.web?.uri;
-    const title = (chunk?.web?.title || "Sumber Web").replace(/[\[\]]/g, "").trim();
+    const title = (chunk?.web?.title || "Sumber Web").replace(/[\[\]"'<>]/g, "").trim();
     if (uri && /^https?:\/\//i.test(uri) && !seen.has(uri)) {
       seen.add(uri);
       links.push(`- [${title}](${uri})`);
@@ -152,7 +233,6 @@ async function callGemini(messages, mode, geminiKey, useSearch = false) {
     };
   });
 
-  // Jika pencarian web diminta, coba dengan google_search dulu; kalau kuota/model menolak, ulangi tanpa google_search
   const searchAttempts = useSearch ? [true, false] : [false];
   let lastErr = "Gemini gagal merespon.";
 
@@ -186,7 +266,6 @@ async function callGemini(messages, mode, geminiKey, useSearch = false) {
           .join("");
         if (reply) {
           const sources = withSearch ? extractSources(candidate) : "";
-          // Pastikan [IMAGE_PROMPT: ...] tetap berada di baris paling akhir jika ada
           const markerMatch = reply.match(/\[IMAGE_PROMPT:[^\]]+\]\s*$/i);
           if (markerMatch && sources) {
             const cleanBody = reply.slice(0, markerMatch.index).trimEnd();
@@ -203,8 +282,22 @@ async function callGemini(messages, mode, geminiKey, useSearch = false) {
 }
 
 export default async function handler(req, res) {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Gunakan metode POST." });
+  }
+
+  if (!isAllowedOrigin(req)) {
+    return res.status(403).json({ error: "Akses ditolak." });
+  }
+
+  const ip = getClientIp(req);
+  if (!checkRateLimit(ip)) {
+    return res.status(429).json({
+      error: "Terlalu banyak pesan dalam 1 menit. Tunggu sebentar ya.",
+    });
   }
 
   const groqKey = process.env.GROQ_API_KEY;
@@ -217,18 +310,17 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { messages, mode = "fast" } = req.body || {};
-    if (!Array.isArray(messages) || messages.length === 0) {
-      return res.status(400).json({ error: "Pesan tidak boleh kosong." });
+    const rawBody = req.body || {};
+    const mode = rawBody.mode === "super" ? "super" : "fast";
+    const messages = sanitizeMessages(rawBody.messages);
+
+    if (!messages) {
+      return res.status(400).json({ error: "Format pesan tidak valid atau kosong." });
     }
 
     const hasImage = messages.some((m) => Boolean(m.imageData));
     const shouldSearch = mode === "super" || needsWebSearch(messages);
 
-    // Prioritas:
-    // - Ada gambar → wajib Gemini Vision
-    // - Mode Super atau pertanyaan butuh info terbaru → Gemini + Google Search Grounding (fallback Groq)
-    // - Mode Cepat biasa → Groq (fallback Gemini)
     const providers = hasImage
       ? [() => callGemini(messages, mode, geminiKey, false)]
       : shouldSearch
