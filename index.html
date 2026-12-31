@@ -492,6 +492,22 @@
       padding: 0 4px;
     }
 
+    .save-status {
+      font-size: 11px; color: var(--success); display: flex; align-items: center;
+      justify-content: center; gap: 5px; opacity: 0.9;
+    }
+
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: #0f172a; color: #f8fafc; border: 1px solid var(--border-strong);
+      padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 500;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); opacity: 0; pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease; z-index: 100;
+      white-space: nowrap;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
     .backdrop { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); z-index: 25; }
 
     @media (max-width: 768px) {
@@ -509,6 +525,7 @@
 </head>
 <body>
   <div class="backdrop" id="backdrop"></div>
+  <div class="toast" id="toast"></div>
 
   <aside class="sidebar" id="sidebar">
     <div class="brand">
@@ -529,9 +546,15 @@
     <div class="chat-list" id="chatList"></div>
 
     <div class="sidebar-footer">
+      <div class="save-status" id="saveStatus">✓ Tersimpan otomatis</div>
       <div class="sidebar-actions">
         <button class="mini-btn" id="exportBtn" title="Unduh obrolan saat ini">📥 Unduh Chat</button>
         <button class="mini-btn" id="stopVoiceBtn" title="Hentikan suara baca">🔇 Stop Suara</button>
+      </div>
+      <div class="sidebar-actions">
+        <button class="mini-btn" id="backupBtn" title="Simpan semua riwayat ke file JSON">💾 Backup Data</button>
+        <button class="mini-btn" id="importBtn" title="Pulihkan riwayat dari file JSON">📂 Pulihkan</button>
+        <input type="file" id="importInput" accept=".json,application/json" hidden />
       </div>
       <span>© 2026 Baiti</span>
     </div>
@@ -591,6 +614,12 @@
     const clearAllBtn = document.getElementById("clearAllBtn");
     const exportBtn = document.getElementById("exportBtn");
     const stopVoiceBtn = document.getElementById("stopVoiceBtn");
+    const backupBtn = document.getElementById("backupBtn");
+    const importBtn = document.getElementById("importBtn");
+    const importInput = document.getElementById("importInput");
+    const saveStatus = document.getElementById("saveStatus");
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
     const chatList = document.getElementById("chatList");
     const messagesEl = document.getElementById("messages");
     const chatForm = document.getElementById("chatForm");
@@ -719,7 +748,24 @@
     });
 
     // --- Storage & Helpers ---
-    function saveChats() { localStorage.setItem(STORAGE_KEY, JSON.stringify(chats)); }
+    function showToast(msg) {
+      if (!toastEl) return;
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+    }
+    function saveChats() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+        if (saveStatus) {
+          saveStatus.textContent = "✓ Tersimpan " + formatTime(Date.now());
+        }
+      } catch (e) {
+        if (saveStatus) saveStatus.textContent = "⚠ Penyimpanan penuh";
+        showToast("⚠ Penyimpanan browser penuh. Coba Backup & hapus chat lama.");
+      }
+    }
     function escapeHtml(str) {
       return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
@@ -741,7 +787,6 @@
     }
 
     function parseMarkdown(raw) {
-      // Extract fenced code blocks first
       const codeBlocks = [];
       let text = String(raw || "").replace(/```([\w-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
         const id = codeBlocks.length;
@@ -756,7 +801,6 @@
       while (i < lines.length) {
         const line = lines[i];
 
-        // Code block placeholder
         const cbMatch = line.trim().match(/^\u0000CODEBLOCK_(\d+)\u0000$/);
         if (cbMatch) {
           const cb = codeBlocks[Number(cbMatch[1])];
@@ -770,17 +814,14 @@
           continue;
         }
 
-        // Empty line
         if (!line.trim()) { i++; continue; }
 
-        // Horizontal rule
         if (/^\s*([-*_]){3,}\s*$/.test(line)) {
           out.push("<hr>");
           i++;
           continue;
         }
 
-        // Markdown Table
         if (
           line.includes("|") &&
           i + 1 < lines.length &&
@@ -808,7 +849,6 @@
           continue;
         }
 
-        // Heading
         const hMatch = line.match(/^(#{1,3})\s+(.*)$/);
         if (hMatch) {
           const lvl = hMatch[1].length;
@@ -817,7 +857,6 @@
           continue;
         }
 
-        // Blockquote
         if (/^>\s?/.test(line)) {
           const qLines = [];
           while (i < lines.length && /^>\s?/.test(lines[i])) {
@@ -828,7 +867,6 @@
           continue;
         }
 
-        // Unordered list
         if (/^\s*[-*•]\s+/.test(line)) {
           const items = [];
           while (i < lines.length && /^\s*[-*•]\s+/.test(lines[i])) {
@@ -839,7 +877,6 @@
           continue;
         }
 
-        // Ordered list
         if (/^\s*\d+[.)]\s+/.test(line)) {
           const items = [];
           while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
@@ -850,7 +887,6 @@
           continue;
         }
 
-        // Paragraph
         const pLines = [];
         while (
           i < lines.length &&
@@ -909,7 +945,7 @@
           <div class="welcome">
             <div class="welcome-logo">B</div>
             <h1>Halo! Aku Baiti</h1>
-            <p>Pilih <strong>⚡ Baiti</strong> untuk jawaban super cepat, atau <strong>🧠 Baiti Jannati</strong> untuk pemikiran mendalam. Sekarang mendukung <strong>tabel rapi</strong>, <strong>baca suara</strong>, dan <strong>dikte suara</strong>.</p>
+            <p>Pilih <strong>⚡ Baiti</strong> untuk jawaban super cepat, atau <strong>🧠 Baiti Jannati</strong> untuk pemikiran mendalam. Mendukung <strong>tabel rapi</strong>, <strong>baca suara</strong>, <strong>dikte suara</strong>, dan <strong>backup data</strong>.</p>
             <div class="suggestions">
               <button class="suggestion" data-prompt="Halo, kamu siapa?">
                 <span class="suggestion-title">👋 Kenalan yuk</span>
@@ -1114,6 +1150,70 @@
       a.download = `baiti-chat-${Date.now()}.md`;
       a.click();
       URL.revokeObjectURL(a.href);
+      showToast("📥 Obrolan berhasil diunduh");
+    });
+
+    // --- Backup & Restore All Data (JSON) ---
+    backupBtn.addEventListener("click", () => {
+      const payload = {
+        app: "Baiti",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        theme: document.documentElement.getAttribute("data-theme") || "dark",
+        mode: currentMode,
+        chats,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `baiti-backup-${dateStr}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast(`💾 ${chats.length} obrolan dibackup`);
+    });
+
+    importBtn.addEventListener("click", () => importInput.click());
+
+    importInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result || "{}"));
+          if (!Array.isArray(data.chats)) {
+            throw new Error("Format file tidak sesuai.");
+          }
+          const replaceAll = chats.length > 0 && confirm(
+            `Ditemukan ${data.chats.length} obrolan di file backup.\n\nKlik OK untuk MENGGABUNGKAN dengan riwayat saat ini, atau Cancel untuk batal.`
+          ) ? false : null;
+
+          if (replaceAll === null && chats.length > 0) return;
+
+          const existingIds = new Set(chats.map((c) => c.id));
+          let added = 0;
+          data.chats.forEach((c) => {
+            if (c && c.id && Array.isArray(c.messages) && !existingIds.has(c.id)) {
+              chats.push(c);
+              existingIds.add(c.id);
+              added++;
+            }
+          });
+          chats.sort((a, b) => Number(b.id) - Number(a.id));
+          if (data.theme === "light" || data.theme === "dark") applyTheme(data.theme);
+          if (data.mode === "fast" || data.mode === "super") applyMode(data.mode);
+          if (!currentChatId && chats.length > 0) currentChatId = chats[0].id;
+          saveChats();
+          renderAll();
+          showToast(`✅ ${added} obrolan baru dipulihkan`);
+        } catch (err) {
+          alert("Gagal memulihkan backup: " + err.message);
+        } finally {
+          importInput.value = "";
+        }
+      };
+      reader.readAsText(file);
     });
 
     // --- Events ---
