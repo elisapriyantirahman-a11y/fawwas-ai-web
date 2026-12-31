@@ -1,5 +1,6 @@
 // Serverless API endpoint untuk Vercel (Baiti Jannati & Baiti Jannati Super)
-// Mendukung chat teks (Groq + Gemini fallback), kirim foto (Gemini Vision), & tombol buat gambar otomatis
+// Mendukung chat teks (Groq + Gemini fallback), pencarian web real-time (Google Search Grounding),
+// tanggal otomatis (WIB), dan kirim foto/screenshot (Gemini Vision)
 
 const GROQ_MODELS = [
   "openai/gpt-oss-120b",
@@ -13,15 +14,43 @@ const GEMINI_MODELS = [
   "gemini-3.5-flash-lite",
 ];
 
-function getSystemPrompt(mode) {
+function getCurrentDateWIB() {
+  try {
+    return new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date()) + " WIB";
+  } catch {
+    return new Date().toISOString();
+  }
+}
+
+function needsWebSearch(messages) {
+  const lastUser = [...messages].reverse().find((m) => m.role === "user");
+  const text = String(lastUser?.text || "").toLowerCase();
+  if (!text) return false;
+  return /\b(terbaru|terkini|hari ini|sekarang|saat ini|minggu ini|bulan ini|tahun ini|kemarin|besok|berita|news|update|cuaca|kurs|harga|saham|crypto|skor|score|hasil pertandingan|jadwal|kapan|viral|trending|cari di web|cari di google|google|cek fakta|siapa pemenang|siapa juara|2025|2026|2027|2028)\b/.test(text);
+}
+
+function getSystemPrompt(mode, searchEnabled = false) {
   const modeName = mode === "super" ? "Baiti Jannati Super" : "Baiti Jannati";
   const styleHint =
     mode === "super"
       ? "Berikan jawaban yang mendalam, terstruktur, rapi, dan mudah dipahami."
       : "Berikan jawaban yang cepat, jelas, ramah, dan langsung ke inti.";
+  const searchHint = searchEnabled
+    ? "Kamu memiliki akses pencarian web langsung. Jika pertanyaan membutuhkan informasi terbaru, berita, harga, jadwal, fakta terkini, atau hal setelah masa pelatihanmu, gunakan pencarian web untuk mendapatkan jawaban yang akurat dan terbaru."
+    : "Jika pengguna menanyakan berita/info real-time terbaru yang belum kamu tahu pasti, arahkan pengguna dengan ramah untuk memakai mode \"🧠 Baiti Jannati Super\" yang terhubung dengan pencarian web langsung.";
 
   return `Namamu adalah ${modeName}, asisten pintar buatan Farras Alfatih Hamizan.
+Waktu saat ini: ${getCurrentDateWIB()}.
 ${styleHint}
+${searchHint}
 Jawablah selalu dalam bahasa yang sama dengan pengguna (default: bahasa Indonesia yang ramah, santai, dan sopan).
 Gunakan format Markdown yang rapi (termasuk tabel, daftar, dan blok kode bila membantu).
 Jika ditanya siapa pengarang, pembuat, pencipta, pengembang, penulis, pemilik, atau siapa yang membuatmu (dalam bentuk pertanyaan apa pun), selalu jawab dengan tegas bahwa pengarang dan pembuatmu adalah Farras Alfatih Hamizan.
@@ -37,10 +66,30 @@ function parseDataUrl(dataUrl) {
   return { mimeType: match[1], data: match[2] };
 }
 
+function extractSources(candidate) {
+  const chunks = candidate?.groundingMetadata?.groundingChunks;
+  if (!Array.isArray(chunks) || chunks.length === 0) return "";
+
+  const seen = new Set();
+  const links = [];
+  for (const chunk of chunks) {
+    const uri = chunk?.web?.uri;
+    const title = (chunk?.web?.title || "Sumber Web").replace(/[\[\]]/g, "").trim();
+    if (uri && /^https?:\/\//i.test(uri) && !seen.has(uri)) {
+      seen.add(uri);
+      links.push(`- [${title}](${uri})`);
+    }
+    if (links.length >= 5) break;
+  }
+
+  if (links.length === 0) return "";
+  return `\n\n**Sumber Web:**\n${links.join("\n")}`;
+}
+
 async function callGroq(messages, mode, groqKey) {
   if (!groqKey) throw new Error("GROQ_API_KEY belum dipasang.");
   const groqMessages = [
-    { role: "system", content: getSystemPrompt(mode) },
+    { role: "system", content: getSystemPrompt(mode, false) },
     ...messages.map((m) => ({
       role: m.role === "user" ? "user" : "assistant",
       content: String(m.text || (m.imageData ? "[Pengguna mengirim gambar]" : "")),
@@ -76,7 +125,7 @@ async function callGroq(messages, mode, groqKey) {
   throw new Error(lastErr);
 }
 
-async function callGemini(messages, mode, geminiKey) {
+async function callGemini(messages, mode, geminiKey, useSearch = false) {
   if (!geminiKey) throw new Error("GOOGLE_API_KEY belum dipasang.");
   const contents = messages.map((m) => {
     const parts = [];
@@ -103,31 +152,51 @@ async function callGemini(messages, mode, geminiKey) {
     };
   });
 
+  // Jika pencarian web diminta, coba dengan google_search dulu; kalau kuota/model menolak, ulangi tanpa google_search
+  const searchAttempts = useSearch ? [true, false] : [false];
   let lastErr = "Gemini gagal merespon.";
-  for (const model of GEMINI_MODELS) {
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+
+  for (const withSearch of searchAttempts) {
+    for (const model of GEMINI_MODELS) {
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+        const payload = {
           system_instruction: {
-            parts: [{ text: getSystemPrompt(mode) }],
+            parts: [{ text: getSystemPrompt(mode, withSearch) }],
           },
           contents,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        lastErr = data?.error?.message || `Gemini HTTP ${res.status}`;
-        continue;
+        };
+        if (withSearch) {
+          payload.tools = [{ google_search: {} }];
+        }
+
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          lastErr = data?.error?.message || `Gemini HTTP ${res.status}`;
+          continue;
+        }
+        const candidate = data?.candidates?.[0];
+        const reply = candidate?.content?.parts
+          ?.map((p) => p.text || "")
+          .join("");
+        if (reply) {
+          const sources = withSearch ? extractSources(candidate) : "";
+          // Pastikan [IMAGE_PROMPT: ...] tetap berada di baris paling akhir jika ada
+          const markerMatch = reply.match(/\[IMAGE_PROMPT:[^\]]+\]\s*$/i);
+          if (markerMatch && sources) {
+            const cleanBody = reply.slice(0, markerMatch.index).trimEnd();
+            return `${cleanBody}${sources}\n${markerMatch[0]}`;
+          }
+          return `${reply}${sources}`;
+        }
+      } catch (e) {
+        lastErr = e.message || lastErr;
       }
-      const reply = data?.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text || "")
-        .join("");
-      if (reply) return reply;
-    } catch (e) {
-      lastErr = e.message || lastErr;
     }
   }
   throw new Error(lastErr);
@@ -154,16 +223,22 @@ export default async function handler(req, res) {
     }
 
     const hasImage = messages.some((m) => Boolean(m.imageData));
+    const shouldSearch = mode === "super" || needsWebSearch(messages);
 
-    const providers =
-      hasImage || mode === "super"
+    // Prioritas:
+    // - Ada gambar → wajib Gemini Vision
+    // - Mode Super atau pertanyaan butuh info terbaru → Gemini + Google Search Grounding (fallback Groq)
+    // - Mode Cepat biasa → Groq (fallback Gemini)
+    const providers = hasImage
+      ? [() => callGemini(messages, mode, geminiKey, false)]
+      : shouldSearch
         ? [
-            () => callGemini(messages, mode, geminiKey),
-            ...(hasImage ? [] : [() => callGroq(messages, mode, groqKey)]),
+            () => callGemini(messages, mode, geminiKey, true),
+            () => callGroq(messages, mode, groqKey),
           ]
         : [
             () => callGroq(messages, mode, groqKey),
-            () => callGemini(messages, mode, geminiKey),
+            () => callGemini(messages, mode, geminiKey, false),
           ];
 
     let lastErr = hasImage
