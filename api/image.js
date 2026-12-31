@@ -71,6 +71,7 @@ Task:
 5. Output ONLY the final English prompt — no quotes, no labels, no explanation.`;
 
 async function enhancePromptToEnglish(rawPrompt, groqKey, geminiKey) {
+  // Coba Groq dulu (super cepat)
   if (groqKey) {
     for (const model of GROQ_MODELS) {
       try {
@@ -97,6 +98,7 @@ async function enhancePromptToEnglish(rawPrompt, groqKey, geminiKey) {
     }
   }
 
+  // Fallback Gemini
   if (geminiKey) {
     for (const model of GEMINI_MODELS) {
       try {
@@ -120,6 +122,7 @@ async function enhancePromptToEnglish(rawPrompt, groqKey, geminiKey) {
     }
   }
 
+  // Kalau keduanya gagal, pakai prompt asli
   return rawPrompt;
 }
 
@@ -152,8 +155,10 @@ export default async function handler(req, res) {
   const groqKey = process.env.GROQ_API_KEY;
   const geminiKey = process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY;
 
+  // Langkah 1: Rapikan typo & terjemahkan ke bahasa Inggris
   const englishPrompt = await enhancePromptToEnglish(cleanPrompt, groqKey, geminiKey);
 
+  // Langkah 2A: Cloudflare Workers AI (FLUX.1 Schnell) jika token dipasang
   const cfAccount = process.env.CF_ACCOUNT_ID;
   const cfToken = process.env.CF_API_TOKEN;
   if (cfAccount && cfToken) {
@@ -182,6 +187,7 @@ export default async function handler(req, res) {
     } catch (_) {}
   }
 
+  // Langkah 2B: Fallback gratis tanpa API key (Pollinations.ai)
   try {
     const seed = Math.floor(Math.random() * 1000000);
     const encoded = encodeURIComponent(englishPrompt);
