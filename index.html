@@ -233,6 +233,11 @@
       box-shadow: 0 4px 12px rgba(139, 92, 246, 0.4);
     }
 
+    .mode-btn.active[data-mode="ultra"] {
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.4);
+    }
+
     .mode-btn.active[data-mode="image"] {
       background: linear-gradient(135deg, #06b6d4, #10b981);
       box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
@@ -330,6 +335,11 @@
     .avatar.super {
       background: linear-gradient(135deg, #8b5cf6, #ec4899);
       box-shadow: 0 4px 14px rgba(139, 92, 246, 0.4);
+    }
+
+    .avatar.ultra {
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.42);
     }
 
     .bubble-wrap { max-width: 86%; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
@@ -527,6 +537,246 @@
     .send-btn.stop { background: linear-gradient(135deg, #ef4444, #f97316); }
     .send-btn:hover { transform: translateY(-1px); }
 
+    /* Effort Slider Pill & Popover */
+    .effort-anchor {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .effort-pill {
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .effort-pill:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .effort-pill .effort-pill-level {
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .effort-popover {
+      position: absolute;
+      bottom: calc(100% + 12px);
+      right: 0;
+      width: 268px;
+      padding: 16px 18px 14px;
+      border-radius: 20px;
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 60;
+      animation: fadeUp 0.16s ease;
+    }
+
+    .effort-popover.open { display: flex; }
+
+    .effort-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #3b82f6;
+      letter-spacing: -0.01em;
+    }
+
+    .effort-model-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .effort-slider-wrap {
+      width: 100%;
+      position: relative;
+      height: 36px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.22);
+      display: flex;
+      align-items: center;
+      padding: 0 6px;
+      user-select: none;
+    }
+
+    .effort-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #2563eb, #3b82f6);
+      transition: width 0.18s ease;
+      pointer-events: none;
+    }
+
+    .effort-stops {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .effort-stop {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      transition: transform 0.12s ease;
+    }
+
+    .effort-stop:hover { transform: scale(1.12); }
+
+    .effort-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.65);
+    }
+
+    html[data-theme="light"] .effort-dot {
+      background: rgba(15, 23, 42, 0.35);
+    }
+
+    .effort-stop.active {
+      background: #ffffff;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+    }
+
+    .effort-stop.active .effort-dot { display: none; }
+
+    .effort-stop.locked {
+      font-size: 11px;
+      line-height: 1;
+    }
+
+    .effort-labels {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      padding: 0 2px;
+    }
+
+    .effort-lock-note {
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    .effort-unlock-link {
+      background: none;
+      border: none;
+      color: #60a5fa;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      padding: 2px 4px;
+    }
+
+    /* Owner Unlock Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 120;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 360px;
+      background: var(--surface-solid);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-card h3 { font-size: 16px; font-weight: 800; }
+    .modal-card p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+    .modal-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .modal-input:focus { border-color: var(--accent-1); }
+
+    .modal-err {
+      font-size: 12px;
+      color: var(--danger);
+      min-height: 16px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .modal-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .modal-btn.primary {
+      border: none;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      color: #fff;
+    }
+
     .composer-meta {
       max-width: 820px; margin: 7px auto 0; display: flex;
       justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted);
@@ -560,7 +810,11 @@
       .suggestions { grid-template-columns: 1fr; }
       .bubble-wrap { max-width: 92%; }
       .welcome h1 { font-size: 26px; }
-      .mode-btn { padding: 6px 9px; font-size: 12px; }
+      .mode-switch { overflow-x: auto; max-width: calc(100vw - 115px); }
+      .mode-btn { padding: 6px 9px; font-size: 11.5px; }
+      .effort-pill { padding: 0 9px; font-size: 11.5px; }
+      .effort-pill-name { display: none; }
+      .effort-popover { right: -42px; width: 256px; }
     }
   </style>
 </head>
@@ -606,8 +860,9 @@
       <div class="topbar-left">
         <button class="icon-btn menu-btn" id="menuBtn" aria-label="Menu">☰</button>
         <div class="mode-switch" role="tablist" aria-label="Pilih Mode Baiti Jannati">
-          <button class="mode-btn active" data-mode="fast" title="Respon super cepat untuk chat harian">⚡ Baiti Jannati</button>
-          <button class="mode-btn" data-mode="super" title="Pemikiran lebih dalam untuk tugas berat">🧠 Baiti Jannati Super</button>
+          <button class="mode-btn active" data-mode="fast" title="Respon cepat untuk chat harian">⚡ Baiti Jannati</button>
+          <button class="mode-btn" data-mode="super" title="Penalaran kuat untuk tugas menengah hingga berat (bebas sampai Extra High)">🧠 Baiti Jannati Super</button>
+          <button class="mode-btn" data-mode="ultra" title="Model paling canggih + pencarian web real-time">🚀 Baiti Jannati Ultra</button>
           <button class="mode-btn" data-mode="image" title="Buat gambar dari deskripsi teks">🎨 Gambar</button>
         </div>
       </div>
@@ -630,6 +885,32 @@
         <input type="file" id="attachInput" accept="image/*" hidden />
         <button type="button" class="mic-btn" id="micBtn" title="Dikte suara (Bahasa Indonesia)" aria-label="Rekam suara">🎙️</button>
         <textarea id="input" rows="1" placeholder="Tanyakan apa saja ke Baiti Jannati..."></textarea>
+        <div class="effort-anchor" id="effortAnchor">
+          <div class="effort-popover" id="effortPopover" role="dialog" aria-label="Pilih Level Berpikir">
+            <div class="effort-title" id="effortTitle">Medium</div>
+            <div class="effort-model-label" id="effortModelLabel">Baiti Jannati ›</div>
+            <div class="effort-slider-wrap">
+              <div class="effort-fill" id="effortFill" style="width: 38%;"></div>
+              <div class="effort-stops" id="effortStops">
+                <button type="button" class="effort-stop" data-effort="low" title="Biasa"><span class="effort-dot"></span></button>
+                <button type="button" class="effort-stop active" data-effort="medium" title="Medium"><span class="effort-dot"></span></button>
+                <button type="button" class="effort-stop" data-effort="high" title="High"><span class="effort-dot"></span></button>
+                <button type="button" class="effort-stop" data-effort="xhigh" title="Extra High"><span class="effort-dot"></span></button>
+              </div>
+            </div>
+            <div class="effort-labels">
+              <span>Biasa</span>
+              <span>Medium</span>
+              <span>High</span>
+              <span>Extra</span>
+            </div>
+            <div class="effort-lock-note" id="effortLockNote"></div>
+          </div>
+          <button type="button" class="effort-pill" id="effortPill" title="Atur level berpikir">
+            <span class="effort-pill-name" id="effortPillName">Baiti</span>
+            <span class="effort-pill-level" id="effortPillLevel">Medium</span>
+          </button>
+        </div>
         <button type="submit" class="send-btn" id="sendBtn" aria-label="Kirim">➤</button>
       </form>
       <div class="composer-meta">
@@ -639,15 +920,45 @@
     </div>
   </main>
 
+  <div class="modal-backdrop" id="ownerModal" role="dialog" aria-modal="true" aria-labelledby="ownerModalTitle">
+    <div class="modal-card">
+      <h3 id="ownerModalTitle">🔒 Akses Khusus Pemilik</h3>
+      <p>Level <strong>High</strong> dan <strong>Extra High</strong> pada <strong>Baiti Jannati Ultra</strong> khusus <strong>Farras Alfatih Hamizan</strong>. Masukkan kode akses perangkat sekali saja untuk membuka kunci di perangkat ini.</p>
+      <input type="password" class="modal-input" id="ownerKeyInput" placeholder="Masukkan kode akses OWNER_KEY..." autocomplete="off" />
+      <div class="modal-err" id="ownerModalErr"></div>
+      <div class="modal-actions">
+        <button type="button" class="modal-btn" id="ownerCancelBtn">Batal</button>
+        <button type="button" class="modal-btn primary" id="ownerUnlockBtn">Buka Kunci</button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    const APP_VERSION = "2026-12-31.2";
+    const APP_VERSION = "2026-12-31.3";
     const STORAGE_KEY = "baiti_ai_chats_v1";
     const THEME_KEY = "baiti_ai_theme";
     const MODE_KEY = "baiti_ai_mode";
+    const EFFORT_KEY = "baiti_ai_effort";
+    const OWNER_KEY_STORAGE = "baiti_owner_key";
 
-    let chats = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    const EFFORTS = [
+      { id: "low", label: "Biasa", pct: 12 },
+      { id: "medium", label: "Medium", pct: 39 },
+      { id: "high", label: "High", pct: 68 },
+      { id: "xhigh", label: "Extra High", pct: 100 },
+    ];
+
+    let chats = [];
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      chats = Array.isArray(parsed) ? parsed : [];
+    } catch { chats = []; }
     let currentChatId = null;
     let currentMode = localStorage.getItem(MODE_KEY) || "fast";
+    let currentEffort = localStorage.getItem(EFFORT_KEY) || "medium";
+    if (!EFFORTS.some((e) => e.id === currentEffort)) currentEffort = "medium";
+    let savedOwnerKey = localStorage.getItem(OWNER_KEY_STORAGE) || "";
+    let pendingUnlockEffort = null;
     let searchQuery = "";
     let isLoading = false;
     let abortController = null;
@@ -686,19 +997,199 @@
     const sendBtn = document.getElementById("sendBtn");
     const charCount = document.getElementById("charCount");
     const modeBtns = document.querySelectorAll(".mode-btn");
+    const effortAnchor = document.getElementById("effortAnchor");
+    const effortPopover = document.getElementById("effortPopover");
+    const effortPill = document.getElementById("effortPill");
+    const effortPillName = document.getElementById("effortPillName");
+    const effortPillLevel = document.getElementById("effortPillLevel");
+    const effortTitle = document.getElementById("effortTitle");
+    const effortModelLabel = document.getElementById("effortModelLabel");
+    const effortFill = document.getElementById("effortFill");
+    const effortStopBtns = document.querySelectorAll(".effort-stop");
+    const effortLockNote = document.getElementById("effortLockNote");
+    const ownerModal = document.getElementById("ownerModal");
+    const ownerKeyInput = document.getElementById("ownerKeyInput");
+    const ownerModalErr = document.getElementById("ownerModalErr");
+    const ownerCancelBtn = document.getElementById("ownerCancelBtn");
+    const ownerUnlockBtn = document.getElementById("ownerUnlockBtn");
+
+    function getModeLabel(mode) {
+      if (mode === "ultra") return "Baiti Jannati Ultra";
+      if (mode === "super") return "Baiti Jannati Super";
+      if (mode === "image") return "Baiti Jannati Studio";
+      return "Baiti Jannati";
+    }
+
+    function getShortModeLabel(mode) {
+      if (mode === "ultra") return "Ultra";
+      if (mode === "super") return "Super";
+      return "Baiti";
+    }
+
+    function isEffortLocked(mode, effortId) {
+      return mode === "ultra" && (effortId === "high" || effortId === "xhigh") && !savedOwnerKey;
+    }
+
+    function renderEffortUI() {
+      const hidePill = currentMode === "image";
+      effortAnchor.style.display = hidePill ? "none" : "flex";
+      if (hidePill) {
+        effortPopover.classList.remove("open");
+        return;
+      }
+
+      if (isEffortLocked(currentMode, currentEffort)) {
+        currentEffort = "medium";
+        localStorage.setItem(EFFORT_KEY, currentEffort);
+      }
+
+      const active = EFFORTS.find((e) => e.id === currentEffort) || EFFORTS[1];
+      effortPillName.textContent = getShortModeLabel(currentMode);
+      effortPillLevel.textContent = active.label;
+      effortTitle.textContent = active.label;
+      effortModelLabel.textContent = `${getModeLabel(currentMode)} ›`;
+      effortFill.style.width = `${active.pct}%`;
+
+      effortStopBtns.forEach((btn) => {
+        const eid = btn.dataset.effort;
+        const locked = isEffortLocked(currentMode, eid);
+        btn.classList.toggle("active", eid === currentEffort);
+        btn.classList.toggle("locked", locked);
+        if (locked) {
+          btn.textContent = "🔒";
+          btn.title = "Khusus Farras Alfatih Hamizan";
+        } else {
+          btn.innerHTML = '<span class="effort-dot"></span>';
+          const info = EFFORTS.find((e) => e.id === eid);
+          btn.title = info ? info.label : eid;
+        }
+      });
+
+      effortLockNote.innerHTML = "";
+      if (currentMode === "ultra") {
+        if (savedOwnerKey) {
+          effortLockNote.innerHTML = `🔓 Terbuka untuk perangkat Farras · <button type="button" class="effort-unlock-link" id="lockDeviceBtn">Kunci kembali</button>`;
+          const lockBtn = document.getElementById("lockDeviceBtn");
+          if (lockBtn) {
+            lockBtn.addEventListener("click", () => {
+              savedOwnerKey = "";
+              localStorage.removeItem(OWNER_KEY_STORAGE);
+              if (currentEffort === "high" || currentEffort === "xhigh") currentEffort = "medium";
+              localStorage.setItem(EFFORT_KEY, currentEffort);
+              renderEffortUI();
+              showToast("🔒 Ultra High & Extra High dikunci kembali.");
+            });
+          }
+        } else {
+          effortLockNote.textContent = "🔒 High & Extra High khusus Farras Alfatih Hamizan";
+        }
+      } else if (currentMode === "super") {
+        effortLockNote.textContent = "Bebas dipakai sampai Extra High ✨";
+      }
+    }
+
+    function openOwnerModal(targetEffort = "high") {
+      pendingUnlockEffort = targetEffort;
+      ownerModalErr.textContent = "";
+      ownerKeyInput.value = "";
+      ownerModal.classList.add("open");
+      setTimeout(() => ownerKeyInput.focus(), 60);
+    }
+
+    function closeOwnerModal() {
+      ownerModal.classList.remove("open");
+      pendingUnlockEffort = null;
+    }
+
+    ownerCancelBtn.addEventListener("click", closeOwnerModal);
+    ownerModal.addEventListener("click", (e) => {
+      if (e.target === ownerModal) closeOwnerModal();
+    });
+
+    ownerUnlockBtn.addEventListener("click", async () => {
+      const code = ownerKeyInput.value.trim();
+      if (!code) {
+        ownerModalErr.textContent = "Masukkan kode akses terlebih dahulu.";
+        return;
+      }
+      ownerUnlockBtn.disabled = true;
+      ownerUnlockBtn.textContent = "Memeriksa...";
+      ownerModalErr.textContent = "";
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-owner-key": code,
+          },
+          body: JSON.stringify({ action: "verify_owner" }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          ownerModalErr.textContent = data.error || "Kode akses salah.";
+          return;
+        }
+        savedOwnerKey = code;
+        localStorage.setItem(OWNER_KEY_STORAGE, code);
+        if (pendingUnlockEffort && EFFORTS.some((e) => e.id === pendingUnlockEffort)) {
+          currentEffort = pendingUnlockEffort;
+          localStorage.setItem(EFFORT_KEY, currentEffort);
+        }
+        closeOwnerModal();
+        renderEffortUI();
+        showToast("🔓 Akses khusus Farras berhasil dibuka di perangkat ini!");
+      } catch {
+        ownerModalErr.textContent = "Gagal menghubungi server. Coba lagi.";
+      } finally {
+        ownerUnlockBtn.disabled = false;
+        ownerUnlockBtn.textContent = "Buka Kunci";
+      }
+    });
+
+    ownerKeyInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") ownerUnlockBtn.click();
+    });
+
+    effortPill.addEventListener("click", (e) => {
+      e.stopPropagation();
+      effortPopover.classList.toggle("open");
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!effortAnchor.contains(e.target)) {
+        effortPopover.classList.remove("open");
+      }
+    });
+
+    effortStopBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const eid = btn.dataset.effort;
+        if (isEffortLocked(currentMode, eid)) {
+          effortPopover.classList.remove("open");
+          openOwnerModal(eid);
+          return;
+        }
+        currentEffort = eid;
+        localStorage.setItem(EFFORT_KEY, currentEffort);
+        renderEffortUI();
+      });
+    });
 
     // --- Mode Switcher ---
     function applyMode(mode) {
-      currentMode = ["super", "image"].includes(mode) ? mode : "fast";
+      currentMode = ["super", "ultra", "image"].includes(mode) ? mode : "fast";
       localStorage.setItem(MODE_KEY, currentMode);
       modeBtns.forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === currentMode));
-      if (currentMode === "super") {
-        inputEl.placeholder = "Tanyakan tugas kompleks ke Baiti Jannati Super...";
+      if (currentMode === "ultra") {
+        inputEl.placeholder = "Tanyakan apa saja + pencarian web ke Baiti Jannati Ultra...";
+      } else if (currentMode === "super") {
+        inputEl.placeholder = "Tanyakan tugas menengah/berat ke Baiti Jannati Super...";
       } else if (currentMode === "image") {
         inputEl.placeholder = "Deskripsikan gambar yang ingin dibuat (cth: kucing astronot di bulan)...";
       } else {
         inputEl.placeholder = "Tanyakan apa saja ke Baiti Jannati...";
       }
+      renderEffortUI();
     }
     modeBtns.forEach((btn) => btn.addEventListener("click", () => applyMode(btn.dataset.mode)));
     applyMode(currentMode);
@@ -915,6 +1406,10 @@
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
     }
+    function isSafeImageUrl(url) {
+      if (typeof url !== "string") return false;
+      return /^https:\/\//i.test(url) || /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(url);
+    }
     function formatTime(ts) {
       if (!ts) return "";
       return new Date(ts).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
@@ -1101,7 +1596,7 @@
           <div class="welcome">
             <div class="welcome-logo">B</div>
             <h1>Halo! Aku Baiti Jannati</h1>
-            <p>Pilih <strong>⚡ Baiti Jannati</strong> untuk jawaban super cepat, <strong>🧠 Baiti Jannati Super</strong> untuk pemikiran mendalam, atau <strong>🎨 Gambar</strong> untuk membuat gambar.</p>
+            <p>Pilih <strong>⚡ Baiti Jannati</strong> untuk jawaban cepat, <strong>🧠 Baiti Jannati Super</strong> untuk penalaran kuat sampai Extra High, <strong>🚀 Baiti Jannati Ultra</strong> untuk pencarian web real-time, atau <strong>🎨 Gambar</strong> untuk membuat gambar.</p>
             <div class="suggestions">
               <button class="suggestion" data-prompt="Halo, kamu siapa?">
                 <span class="suggestion-title">👋 Kenalan yuk</span>
@@ -1139,7 +1634,7 @@
         if (msg.role === "user") {
           row.innerHTML = `
             <div class="bubble-wrap">
-              <div class="bubble">${msg.imageData ? `<img class="user-img" src="${escapeHtml(msg.imageData)}" alt="Foto terkirim" />` : ""}${escapeHtml(msg.text || "").replace(/\n/g, "<br>")}</div>
+              <div class="bubble">${msg.imageData && isSafeImageUrl(msg.imageData) ? `<img class="user-img" src="${escapeHtml(msg.imageData)}" alt="Foto terkirim" />` : ""}${escapeHtml(msg.text || "").replace(/\n/g, "<br>")}</div>
               <div class="msg-actions">
                 <span class="time-tag">${formatTime(msg.ts)}</span>
                 <button class="action-btn copy-user-btn">📋 Salin</button>
@@ -1151,7 +1646,7 @@
             e.target.textContent = "✅ Tersalin";
             setTimeout(() => (e.target.textContent = "📋 Salin"), 1400);
           });
-        } else if (msg.type === "image" && msg.imageUrl) {
+        } else if (msg.type === "image" && isSafeImageUrl(msg.imageUrl)) {
           const isLast = idx === chat.messages.length - 1;
           row.innerHTML = `
             <div class="avatar">B</div>
@@ -1182,14 +1677,17 @@
           messagesEl.appendChild(row);
           return;
         } else {
+          const isUltra = msg.mode === "ultra";
           const isSuper = msg.mode === "super";
-          const label = isSuper ? "🧠 Baiti Jannati Super" : "⚡ Baiti Jannati";
+          const effInfo = EFFORTS.find((e) => e.id === msg.effort);
+          const effSuffix = effInfo ? ` · ${effInfo.label}` : "";
+          const label = (isUltra ? "🚀 Baiti Jannati Ultra" : isSuper ? "🧠 Baiti Jannati Super" : "⚡ Baiti Jannati") + effSuffix;
           const isLast = idx === chat.messages.length - 1;
           const imgPromptMatch = String(msg.text || "").match(/\[IMAGE_PROMPT:\s*([^\]]+)\]/i);
           const displayText = String(msg.text || "").replace(/\[IMAGE_PROMPT:\s*[^\]]+\]/gi, "").trim();
           const suggestedPrompt = imgPromptMatch ? imgPromptMatch[1].trim() : "";
           row.innerHTML = `
-            <div class="avatar ${isSuper ? "super" : ""}">B</div>
+            <div class="avatar ${isUltra ? "ultra" : isSuper ? "super" : ""}">B</div>
             <div class="bubble-wrap">
               <div class="bubble">
                 ${parseMarkdown(displayText)}
@@ -1237,11 +1735,12 @@
       });
 
       if (isLoading) {
+        const isUltra = currentMode === "ultra";
         const isSuper = currentMode === "super";
         const row = document.createElement("div");
         row.className = "msg-row ai";
         row.innerHTML = `
-          <div class="avatar ${isSuper ? "super" : ""}">B</div>
+          <div class="avatar ${isUltra ? "ultra" : isSuper ? "super" : ""}">B</div>
           <div class="bubble-wrap">
             <div class="bubble"><div class="typing"><span></span><span></span><span></span></div></div>
           </div>
@@ -1274,29 +1773,44 @@
     }
 
     async function callApi(chat, modeUsed) {
+      const effortUsed = currentEffort;
       abortController = new AbortController();
       setLoadingState(true);
       renderAll();
 
       try {
+        const headers = { "Content-Type": "application/json" };
+        if (savedOwnerKey && modeUsed === "ultra" && (effortUsed === "high" || effortUsed === "xhigh")) {
+          headers["x-owner-key"] = savedOwnerKey;
+        }
         const res = await fetch("/api/chat", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ messages: chat.messages, mode: modeUsed }),
+          headers,
+          body: JSON.stringify({ messages: chat.messages, mode: modeUsed, effort: effortUsed }),
           signal: abortController.signal,
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Gagal menghubungi server AI.");
-        chat.messages.push({ role: "model", text: data.reply, mode: modeUsed, ts: Date.now() });
+        if (!res.ok) {
+          if (res.status === 403 && data.code === "OWNER_REQUIRED") {
+            savedOwnerKey = "";
+            localStorage.removeItem(OWNER_KEY_STORAGE);
+            currentEffort = "medium";
+            localStorage.setItem(EFFORT_KEY, "medium");
+            renderEffortUI();
+            openOwnerModal(effortUsed);
+          }
+          throw new Error(data.error || "Gagal menghubungi server AI.");
+        }
+        chat.messages.push({ role: "model", text: data.reply, mode: modeUsed, effort: effortUsed, ts: Date.now() });
       } catch (err) {
         if (err.name === "AbortError") {
           chat.messages.push({
-            role: "model", mode: modeUsed, ts: Date.now(),
+            role: "model", mode: modeUsed, effort: effortUsed, ts: Date.now(),
             text: "⏹ Permintaan dihentikan.",
           });
         } else {
           chat.messages.push({
-            role: "model", mode: modeUsed, ts: Date.now(),
+            role: "model", mode: modeUsed, effort: effortUsed, ts: Date.now(),
             text: "Maaf, server sedang sibuk atau belum terhubung.\n\nDetail: **" + err.message + "**",
           });
         }
@@ -1394,7 +1908,7 @@
         return;
       }
       const md = chat.messages
-        .map((m) => `### ${m.role === "user" ? "Kamu" : m.mode === "super" ? "Baiti Jannati Super" : m.mode === "image" ? "Baiti Jannati Studio" : "Baiti Jannati"}\n${m.text}\n`)
+        .map((m) => `### ${m.role === "user" ? "Kamu" : m.mode === "ultra" ? "Baiti Jannati Ultra" : m.mode === "super" ? "Baiti Jannati Super" : m.mode === "image" ? "Baiti Jannati Studio" : "Baiti Jannati"}\n${m.text}\n`)
         .join("\n---\n\n");
       const blob = new Blob([`# ${chat.title}\n\n${md}`], { type: "text/markdown;charset=utf-8" });
       const a = document.createElement("a");
@@ -1454,7 +1968,7 @@
           });
           chats.sort((a, b) => Number(b.id) - Number(a.id));
           if (data.theme === "light" || data.theme === "dark") applyTheme(data.theme);
-          if (data.mode === "fast" || data.mode === "super") applyMode(data.mode);
+          if (data.mode === "fast" || data.mode === "super" || data.mode === "ultra") applyMode(data.mode);
           if (!currentChatId && chats.length > 0) currentChatId = chats[0].id;
           saveChats();
           renderAll();
