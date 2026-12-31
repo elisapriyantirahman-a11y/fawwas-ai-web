@@ -1,5 +1,5 @@
 // Serverless API endpoint untuk Vercel
-// 3 Model: Baiti Jannati (fast), Baiti Jannati Super (OpenRouter DeepSeek), Baiti Jannati Ultra (Gemini + Web Search)
+// 3 Model: Zynta (fast), Zynta Super (OpenRouter DeepSeek), Zynta Ultra (Gemini + Web Search)
 // Mendukung 4 level usaha berpikir (low, medium, high, xhigh), kunci OWNER_KEY di server untuk Ultra High/Extra High,
 // tanggal otomatis (WIB), kirim foto/screenshot (Gemini Vision), serta pengamanan dasar.
 
@@ -24,7 +24,7 @@ const GEMINI_MODELS = [
 ];
 
 // Versi aplikasi (naikkan angka ini setiap kali merilis update baru agar browser pengunjung auto-refresh)
-const APP_VERSION = "2026-12-31.4";
+const APP_VERSION = "2026-12-31.6";
 
 // Pengaturan keamanan & batas pemakaian
 const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 menit
@@ -201,9 +201,9 @@ async function fetchLiveNewsContext(messages) {
 }
 
 function getModeDisplayName(mode) {
-  if (mode === "ultra") return "Baiti Jannati Ultra";
-  if (mode === "super") return "Baiti Jannati Super";
-  return "Baiti Jannati";
+  if (mode === "ultra") return "Zynta Ultra";
+  if (mode === "super") return "Zynta Super";
+  return "Zynta";
 }
 
 function getEffortHint(effort) {
@@ -228,9 +228,9 @@ function getSystemPrompt(mode, effort = "medium", searchEnabled = false, liveNew
   } else if (searchEnabled) {
     searchHint = "Kamu memiliki akses pencarian web langsung. Jika pertanyaan membutuhkan informasi terbaru, berita, harga, jadwal, fakta terkini, atau hal setelah masa pelatihanmu, gunakan pencarian web untuk mendapatkan jawaban yang akurat dan terbaru.";
   } else if (mode === "ultra") {
-    searchHint = "Pengguna SUDAH berada di mode 🚀 Baiti Jannati Ultra, tetapi layanan pencarian web sedang tidak merespons atau mencapai batas kuota saat ini. Jangan pernah menyuruh pengguna pindah ke Baiti Jannati Ultra. Jelaskan dengan jujur bahwa pencarian web sedang sibuk sementara, lalu bantu semampumu berdasarkan pengetahuanmu.";
+    searchHint = "Pengguna SUDAH berada di mode 🚀 Zynta Ultra, tetapi layanan pencarian web sedang tidak merespons atau mencapai batas kuota saat ini. Jangan pernah menyuruh pengguna pindah ke Zynta Ultra. Jelaskan dengan jujur bahwa pencarian web sedang sibuk sementara, lalu bantu semampumu berdasarkan pengetahuanmu.";
   } else {
-    searchHint = "Jika pengguna menanyakan berita/info real-time terbaru yang belum kamu tahu pasti, arahkan pengguna dengan ramah untuk memakai mode \"🚀 Baiti Jannati Ultra\" yang terhubung dengan pencarian web langsung.";
+    searchHint = "Jika pengguna menanyakan berita/info real-time terbaru yang belum kamu tahu pasti, arahkan pengguna dengan ramah untuk memakai mode \"🚀 Zynta Ultra\" yang terhubung dengan pencarian web langsung.";
   }
 
   return `Namamu adalah ${modeName}, asisten pintar buatan Farras Alfatih Hamizan.
@@ -244,10 +244,11 @@ Jangan menyebut nama penyedia API atau nama model internal seperti Groq, Gemini,
 Jika pengguna meminta dibuatkan, digambarkan, atau didesainkan sebuah gambar/ilustrasi/foto, jawab dengan ramah bahwa kamu siap membuatnya dan arahkan pengguna untuk menekan tombol "🎨 Buat Gambar Sekarang" di bawah pesan ini (atau menu 🎨 Gambar di bagian atas), lalu WAJIB akhiri jawabanmu di baris paling terakhir dengan format persis:
 [IMAGE_PROMPT: deskripsi gambar singkat dan jelas dalam bahasa Inggris]
 
-Catatan update terbaru Baiti Jannati (versi ${APP_VERSION}) — gunakan info ini jika pengguna bertanya "update apa yang baru?", "fitur baru apa?", atau "tadi abis diubah apa?":
-1. Hadir 3 model utama: ⚡ Baiti Jannati (cepat), 🧠 Baiti Jannati Super (penalaran kuat untuk tugas menengah–berat), dan 🚀 Baiti Jannati Ultra (paling canggih + pencarian web real-time).
+Catatan update terbaru Zynta (versi ${APP_VERSION}) — gunakan info ini jika pengguna bertanya "update apa yang baru?", "fitur baru apa?", atau "tadi abis diubah apa?":
+0. Rebranding resmi menjadi **Zynta.Ai** lengkap dengan logo kristal baru dan tombol **📲 Jadiin App** (PWA) agar bisa dipasang langsung di HP/laptop seperti aplikasi.
+1. Hadir 3 model utama: ⚡ Zynta (cepat), 🧠 Zynta Super (penalaran kuat untuk tugas menengah–berat), dan 🚀 Zynta Ultra (paling canggih + pencarian web real-time).
 2. Slider 4 level baru di kotak ketik: Biasa, Medium, High, dan Extra High.
-3. Mode Baiti Jannati Super bebas dipakai sampai Extra High, sedangkan level High & Extra High pada Baiti Jannati Ultra dikunci dengan akses khusus pemilik (Farras Alfatih Hamizan).
+3. Mode Zynta Super bebas dipakai sampai Extra High, sedangkan level High & Extra High pada Zynta Ultra dikunci dengan akses khusus pemilik (Farras Alfatih Hamizan).
 4. Keamanan diperkuat: proteksi XSS pada tautan/tanda kutip, batas 12 pesan/menit per IP, cek Origin, validasi riwayat chat & kunci pemilik di server, serta header keamanan situs.
 5. Pembaruan otomatis (auto-refresh) agar pengunjung langsung mendapat versi terbaru tanpa refresh manual.
 6. Pencarian web real-time, tanggal/jam otomatis (WIB), kirim foto/screenshot (Ctrl + V), dan tombol pintas "🎨 Buat Gambar Sekarang".`;
@@ -369,7 +370,7 @@ async function callOpenRouterDeepSeek(messages, mode, effort, openrouterKey, req
             "Content-Type": "application/json",
             Authorization: `Bearer ${openrouterKey}`,
             "HTTP-Referer": referer,
-            "X-Title": "Baiti Jannati",
+            "X-Title": "Zynta",
           },
           body: JSON.stringify(body),
         });
@@ -491,7 +492,7 @@ export default async function handler(req, res) {
   const ownerSecret = process.env.OWNER_KEY || "";
   const rawBody = req.body || {};
 
-  // Cek kunci perangkat pemilik (untuk tombol buka kunci 🔒 di Baiti Jannati Ultra)
+  // Cek kunci perangkat pemilik (untuk tombol buka kunci 🔒 di Zynta Ultra)
   if (rawBody.action === "verify_owner") {
     if (!ownerSecret.trim()) {
       return res.status(503).json({
@@ -524,12 +525,12 @@ export default async function handler(req, res) {
     const mode = ALLOWED_MODES.has(rawBody.mode) ? rawBody.mode : "fast";
     const effort = ALLOWED_EFFORTS.has(rawBody.effort) ? rawBody.effort : "medium";
 
-    // Kunci server-side untuk Baiti Jannati Ultra level High & Extra High
+    // Kunci server-side untuk Zynta Ultra level High & Extra High
     if (mode === "ultra" && (effort === "high" || effort === "xhigh")) {
       const provided = req.headers?.["x-owner-key"] || "";
       if (!isValidOwnerKey(provided, ownerSecret)) {
         return res.status(403).json({
-          error: "Level High & Extra High pada Baiti Jannati Ultra khusus Farras Alfatih Hamizan.",
+          error: "Level High & Extra High pada Zynta Ultra khusus Farras Alfatih Hamizan.",
           code: "OWNER_REQUIRED",
         });
       }
