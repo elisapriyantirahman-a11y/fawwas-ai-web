@@ -1,4 +1,4 @@
-// Serverless API endpoint untuk Vercel (Baiti & Baiti Jannati)
+// Serverless API endpoint untuk Vercel (Baiti Jannati & Baiti Jannati Super)
 // Mengambil GROQ_API_KEY dan GOOGLE_API_KEY secara aman dari Environment Variables Vercel
 
 const GROQ_MODELS = [
@@ -14,7 +14,7 @@ const GEMINI_MODELS = [
 ];
 
 function getSystemPrompt(mode) {
-  const modeName = mode === "super" ? "Baiti Jannati" : "Baiti";
+  const modeName = mode === "super" ? "Baiti Jannati Super" : "Baiti Jannati";
   const styleHint =
     mode === "super"
       ? "Berikan jawaban yang mendalam, terstruktur, rapi, dan mudah dipahami."
