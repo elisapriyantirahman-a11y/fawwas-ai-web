@@ -24,7 +24,7 @@ const GEMINI_MODELS = [
 ];
 
 // Versi aplikasi (naikkan angka ini setiap kali merilis update baru agar browser pengunjung auto-refresh)
-const APP_VERSION = "2026-12-31.3";
+const APP_VERSION = "2026-12-31.4";
 
 // Pengaturan keamanan & batas pemakaian
 const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 menit
@@ -144,6 +144,62 @@ function needsWebSearch(messages) {
   );
 }
 
+function decodeXmlEntities(str) {
+  return String(str || "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .trim();
+}
+
+async function fetchLiveNewsContext(messages) {
+  const lastUser = [...messages].reverse().find((m) => m.role === "user");
+  const rawQuery = String(lastUser?.text || "").trim();
+  const isGenericNews = /^(ada )?(berita|news|info)( terbaru| terkini| hari ini| sekarang)?\??$/i.test(rawQuery);
+  const rssUrl = isGenericNews || !rawQuery
+    ? "https://news.google.com/rss?hl=id&gl=ID&ceid=ID:id"
+    : `https://news.google.com/rss/search?q=${encodeURIComponent(rawQuery.slice(0, 100))}&hl=id&gl=ID&ceid=ID:id`;
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    const res = await fetch(rssUrl, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) return { contextText: "", sourcesMd: "" };
+
+    const xml = await res.text();
+    const itemMatches = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 5);
+    if (itemMatches.length === 0) return { contextText: "", sourcesMd: "" };
+
+    const lines = [];
+    const links = [];
+    for (const m of itemMatches) {
+      const block = m[1];
+      const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/);
+      const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/);
+      const dateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/);
+      const title = decodeXmlEntities(titleMatch?.[1]).replace(/[\[\]"'<>]/g, "").trim();
+      const link = decodeXmlEntities(linkMatch?.[1]);
+      const pubDate = decodeXmlEntities(dateMatch?.[1]);
+      if (title && /^https?:\/\//i.test(link)) {
+        lines.push(`- ${title}${pubDate ? ` (${pubDate})` : ""}`);
+        links.push(`- [${title}](${link})`);
+      }
+    }
+
+    if (lines.length === 0) return { contextText: "", sourcesMd: "" };
+    return {
+      contextText: `Hasil berita/web terbaru saat ini:\n${lines.join("\n")}\nGunakan data di atas untuk menjawab pertanyaan pengguna secara akurat dan terbaru.`,
+      sourcesMd: `\n\n**Sumber Web:**\n${links.join("\n")}`,
+    };
+  } catch {
+    return { contextText: "", sourcesMd: "" };
+  }
+}
+
 function getModeDisplayName(mode) {
   if (mode === "ultra") return "Baiti Jannati Ultra";
   if (mode === "super") return "Baiti Jannati Super";
@@ -163,12 +219,19 @@ function getEffortHint(effort) {
   return "Level Biasa: jawab ringkas, cepat, ramah, dan langsung ke inti.";
 }
 
-function getSystemPrompt(mode, effort = "medium", searchEnabled = false) {
+function getSystemPrompt(mode, effort = "medium", searchEnabled = false, liveNewsContext = "") {
   const modeName = getModeDisplayName(mode);
   const effortHint = getEffortHint(effort);
-  const searchHint = searchEnabled
-    ? "Kamu memiliki akses pencarian web langsung. Jika pertanyaan membutuhkan informasi terbaru, berita, harga, jadwal, fakta terkini, atau hal setelah masa pelatihanmu, gunakan pencarian web untuk mendapatkan jawaban yang akurat dan terbaru."
-    : "Jika pengguna menanyakan berita/info real-time terbaru yang belum kamu tahu pasti, arahkan pengguna dengan ramah untuk memakai mode \"🚀 Baiti Jannati Ultra\" yang terhubung dengan pencarian web langsung.";
+  let searchHint;
+  if (liveNewsContext) {
+    searchHint = liveNewsContext;
+  } else if (searchEnabled) {
+    searchHint = "Kamu memiliki akses pencarian web langsung. Jika pertanyaan membutuhkan informasi terbaru, berita, harga, jadwal, fakta terkini, atau hal setelah masa pelatihanmu, gunakan pencarian web untuk mendapatkan jawaban yang akurat dan terbaru.";
+  } else if (mode === "ultra") {
+    searchHint = "Pengguna SUDAH berada di mode 🚀 Baiti Jannati Ultra, tetapi layanan pencarian web sedang tidak merespons atau mencapai batas kuota saat ini. Jangan pernah menyuruh pengguna pindah ke Baiti Jannati Ultra. Jelaskan dengan jujur bahwa pencarian web sedang sibuk sementara, lalu bantu semampumu berdasarkan pengetahuanmu.";
+  } else {
+    searchHint = "Jika pengguna menanyakan berita/info real-time terbaru yang belum kamu tahu pasti, arahkan pengguna dengan ramah untuk memakai mode \"🚀 Baiti Jannati Ultra\" yang terhubung dengan pencarian web langsung.";
+  }
 
   return `Namamu adalah ${modeName}, asisten pintar buatan Farras Alfatih Hamizan.
 Waktu saat ini: ${getCurrentDateWIB()}.
@@ -217,10 +280,10 @@ function extractSources(candidate) {
   return `\n\n**Sumber Web:**\n${links.join("\n")}`;
 }
 
-async function callGroq(messages, mode, effort, groqKey) {
+async function callGroq(messages, mode, effort, groqKey, liveNews = { contextText: "", sourcesMd: "" }) {
   if (!groqKey) throw new Error("GROQ_API_KEY belum dipasang.");
   const groqMessages = [
-    { role: "system", content: getSystemPrompt(mode, effort, false) },
+    { role: "system", content: getSystemPrompt(mode, effort, false, liveNews.contextText) },
     ...messages.map((m) => ({
       role: m.role === "user" ? "user" : "assistant",
       content: String(m.text || (m.imageData ? "[Pengguna mengirim gambar]" : "")),
@@ -250,7 +313,7 @@ async function callGroq(messages, mode, effort, groqKey) {
         continue;
       }
       const reply = data?.choices?.[0]?.message?.content;
-      if (reply) return reply;
+      if (reply) return appendSourcesSafely(reply, liveNews.sourcesMd);
     } catch (e) {
       lastErr = e.message || lastErr;
     }
@@ -258,10 +321,20 @@ async function callGroq(messages, mode, effort, groqKey) {
   throw new Error(lastErr);
 }
 
-async function callOpenRouterDeepSeek(messages, mode, effort, openrouterKey, req) {
+function appendSourcesSafely(reply, sourcesMd) {
+  if (!sourcesMd) return reply;
+  const markerMatch = reply.match(/\[IMAGE_PROMPT:[^\]]+\]\s*$/i);
+  if (markerMatch) {
+    const cleanBody = reply.slice(0, markerMatch.index).trimEnd();
+    return `${cleanBody}${sourcesMd}\n${markerMatch[0]}`;
+  }
+  return `${reply}${sourcesMd}`;
+}
+
+async function callOpenRouterDeepSeek(messages, mode, effort, openrouterKey, req, liveNews = { contextText: "", sourcesMd: "" }) {
   if (!openrouterKey) throw new Error("OPENROUTER_API_KEY belum dipasang.");
   const orMessages = [
-    { role: "system", content: getSystemPrompt(mode, effort, false) },
+    { role: "system", content: getSystemPrompt(mode, effort, false, liveNews.contextText) },
     ...messages.map((m) => ({
       role: m.role === "user" ? "user" : "assistant",
       content: String(m.text || (m.imageData ? "[Pengguna mengirim gambar]" : "")),
@@ -306,7 +379,7 @@ async function callOpenRouterDeepSeek(messages, mode, effort, openrouterKey, req
           continue;
         }
         const reply = data?.choices?.[0]?.message?.content;
-        if (reply) return reply;
+        if (reply) return appendSourcesSafely(reply, liveNews.sourcesMd);
       } catch (e) {
         lastErr = e.message || lastErr;
       }
@@ -315,7 +388,7 @@ async function callOpenRouterDeepSeek(messages, mode, effort, openrouterKey, req
   throw new Error(lastErr);
 }
 
-async function callGemini(messages, mode, effort, geminiKey, useSearch = false) {
+async function callGemini(messages, mode, effort, geminiKey, useSearch = false, liveNews = { contextText: "", sourcesMd: "" }) {
   if (!geminiKey) throw new Error("GOOGLE_API_KEY belum dipasang.");
   const contents = messages.map((m) => {
     const parts = [];
@@ -354,7 +427,7 @@ async function callGemini(messages, mode, effort, geminiKey, useSearch = false) 
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`;
         const payload = {
           system_instruction: {
-            parts: [{ text: getSystemPrompt(mode, effort, withSearch) }],
+            parts: [{ text: getSystemPrompt(mode, effort, withSearch, withSearch ? "" : liveNews.contextText) }],
           },
           contents,
           generationConfig: {
@@ -379,13 +452,8 @@ async function callGemini(messages, mode, effort, geminiKey, useSearch = false) 
         const candidate = data?.candidates?.[0];
         const reply = candidate?.content?.parts?.map((p) => p.text || "").join("");
         if (reply) {
-          const sources = withSearch ? extractSources(candidate) : "";
-          const markerMatch = reply.match(/\[IMAGE_PROMPT:[^\]]+\]\s*$/i);
-          if (markerMatch && sources) {
-            const cleanBody = reply.slice(0, markerMatch.index).trimEnd();
-            return `${cleanBody}${sources}\n${markerMatch[0]}`;
-          }
-          return `${reply}${sources}`;
+          const sources = withSearch ? extractSources(candidate) : liveNews.sourcesMd;
+          return appendSourcesSafely(reply, sources);
         }
       } catch (e) {
         lastErr = e.message || lastErr;
@@ -473,34 +541,37 @@ export default async function handler(req, res) {
     }
 
     const hasImage = messages.some((m) => Boolean(m.imageData));
-    const shouldSearch = mode === "ultra" || needsWebSearch(messages);
+    const shouldSearch = !hasImage && (mode === "ultra" || needsWebSearch(messages));
+    const liveNews = shouldSearch
+      ? await fetchLiveNewsContext(messages)
+      : { contextText: "", sourcesMd: "" };
 
     let providers;
     if (hasImage) {
-      providers = [() => callGemini(messages, mode, effort, geminiKey, false)];
+      providers = [() => callGemini(messages, mode, effort, geminiKey, false, liveNews)];
     } else if (mode === "ultra") {
       providers = [
-        () => callGemini(messages, mode, effort, geminiKey, shouldSearch),
-        () => callOpenRouterDeepSeek(messages, mode, effort, openrouterKey, req),
-        () => callGroq(messages, mode, effort, groqKey),
+        () => callGemini(messages, mode, effort, geminiKey, true, liveNews),
+        () => callOpenRouterDeepSeek(messages, mode, effort, openrouterKey, req, liveNews),
+        () => callGroq(messages, mode, effort, groqKey, liveNews),
       ];
     } else if (mode === "super") {
       providers = [
-        () => callOpenRouterDeepSeek(messages, mode, effort, openrouterKey, req),
-        () => callGroq(messages, mode, effort, groqKey),
-        () => callGemini(messages, mode, effort, geminiKey, false),
+        () => callOpenRouterDeepSeek(messages, mode, effort, openrouterKey, req, liveNews),
+        () => callGroq(messages, mode, effort, groqKey, liveNews),
+        () => callGemini(messages, mode, effort, geminiKey, false, liveNews),
       ];
     } else if (shouldSearch) {
       providers = [
-        () => callGemini(messages, mode, effort, geminiKey, true),
-        () => callOpenRouterDeepSeek(messages, mode, effort, openrouterKey, req),
-        () => callGroq(messages, mode, effort, groqKey),
+        () => callGemini(messages, mode, effort, geminiKey, true, liveNews),
+        () => callOpenRouterDeepSeek(messages, mode, effort, openrouterKey, req, liveNews),
+        () => callGroq(messages, mode, effort, groqKey, liveNews),
       ];
     } else {
       providers = [
-        () => callGroq(messages, mode, effort, groqKey),
-        () => callOpenRouterDeepSeek(messages, mode, effort, openrouterKey, req),
-        () => callGemini(messages, mode, effort, geminiKey, false),
+        () => callGroq(messages, mode, effort, groqKey, liveNews),
+        () => callOpenRouterDeepSeek(messages, mode, effort, openrouterKey, req, liveNews),
+        () => callGemini(messages, mode, effort, geminiKey, false, liveNews),
       ];
     }
 
