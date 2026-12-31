@@ -1,12 +1,20 @@
-// Serverless API endpoint untuk Vercel (Baiti Jannati & Baiti Jannati Super)
-// Mendukung chat teks (Groq + Gemini fallback), pencarian web real-time (Google Search Grounding),
-// tanggal otomatis (WIB), kirim foto/screenshot (Gemini Vision), pengamanan dasar,
-// catatan update terbaru, dan pengecekan versi otomatis
+// Serverless API endpoint untuk Vercel
+// 3 Model: Baiti Jannati (fast), Baiti Jannati Super (OpenRouter DeepSeek), Baiti Jannati Ultra (Gemini + Web Search)
+// Mendukung 4 level usaha berpikir (low, medium, high, xhigh), kunci OWNER_KEY di server untuk Ultra High/Extra High,
+// tanggal otomatis (WIB), kirim foto/screenshot (Gemini Vision), serta pengamanan dasar.
+
+import crypto from "node:crypto";
 
 const GROQ_MODELS = [
   "openai/gpt-oss-120b",
   "qwen/qwen3.8-27b",
   "openai/gpt-oss-20b",
+];
+
+const OPENROUTER_DEEPSEEK_MODELS = [
+  "deepseek/deepseek-v4-flash:free",
+  "deepseek/deepseek-r1-0528:free",
+  "deepseek/deepseek-chat-v3-0324:free",
 ];
 
 const GEMINI_MODELS = [
@@ -16,7 +24,7 @@ const GEMINI_MODELS = [
 ];
 
 // Versi aplikasi (naikkan angka ini setiap kali merilis update baru agar browser pengunjung auto-refresh)
-const APP_VERSION = "2026-12-31.2";
+const APP_VERSION = "2026-12-31.3";
 
 // Pengaturan keamanan & batas pemakaian
 const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 menit
@@ -25,6 +33,8 @@ const MAX_MESSAGES = 20; // maks 20 pesan riwayat terakhir
 const MAX_TEXT_LENGTH = 4000; // maks 4.000 karakter per pesan
 const MAX_IMAGE_CHARS = 3_000_000; // maks ~2.2 MB gambar base64
 const ALLOWED_ROLES = new Set(["user", "assistant", "model"]);
+const ALLOWED_MODES = new Set(["fast", "super", "ultra"]);
+const ALLOWED_EFFORTS = new Set(["low", "medium", "high", "xhigh"]);
 
 const rateStore = new Map();
 
@@ -67,6 +77,15 @@ function isAllowedOrigin(req) {
   }
 }
 
+function isValidOwnerKey(providedKey, serverKey) {
+  if (!serverKey || typeof serverKey !== "string" || !serverKey.trim()) return false;
+  if (!providedKey || typeof providedKey !== "string") return false;
+  const a = Buffer.from(providedKey.trim(), "utf8");
+  const b = Buffer.from(serverKey.trim(), "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 function sanitizeMessages(rawMessages) {
   if (!Array.isArray(rawMessages) || rawMessages.length === 0) return null;
 
@@ -100,15 +119,17 @@ function sanitizeMessages(rawMessages) {
 
 function getCurrentDateWIB() {
   try {
-    return new Intl.DateTimeFormat("id-ID", {
-      timeZone: "Asia/Jakarta",
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(new Date()) + " WIB";
+    return (
+      new Intl.DateTimeFormat("id-ID", {
+        timeZone: "Asia/Jakarta",
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date()) + " WIB"
+    );
   } catch {
     return new Date().toISOString();
   }
@@ -118,37 +139,55 @@ function needsWebSearch(messages) {
   const lastUser = [...messages].reverse().find((m) => m.role === "user");
   const text = String(lastUser?.text || "").toLowerCase();
   if (!text) return false;
-  return /\b(terbaru|terkini|hari ini|sekarang|saat ini|minggu ini|bulan ini|tahun ini|kemarin|besok|berita|news|update|cuaca|kurs|harga|saham|crypto|skor|score|hasil pertandingan|jadwal|kapan|viral|trending|cari di web|cari di google|google|cek fakta|siapa pemenang|siapa juara|2025|2026|2027|2028)\b/.test(text);
+  return /\b(terbaru|terkini|hari ini|sekarang|saat ini|minggu ini|bulan ini|tahun ini|kemarin|besok|berita|news|update|cuaca|kurs|harga|saham|crypto|skor|score|hasil pertandingan|jadwal|kapan|viral|trending|cari di web|cari di google|google|cek fakta|siapa pemenang|siapa juara|2025|2026|2027|2028)\b/.test(
+    text
+  );
 }
 
-function getSystemPrompt(mode, searchEnabled = false) {
-  const modeName = mode === "super" ? "Baiti Jannati Super" : "Baiti Jannati";
-  const styleHint =
-    mode === "super"
-      ? "Berikan jawaban yang mendalam, terstruktur, rapi, dan mudah dipahami."
-      : "Berikan jawaban yang cepat, jelas, ramah, dan langsung ke inti.";
+function getModeDisplayName(mode) {
+  if (mode === "ultra") return "Baiti Jannati Ultra";
+  if (mode === "super") return "Baiti Jannati Super";
+  return "Baiti Jannati";
+}
+
+function getEffortHint(effort) {
+  if (effort === "xhigh") {
+    return "Level Extra High: lakukan analisis yang sangat mendalam, teliti, cek ulang logika & potensi kesalahan, lalu sajikan jawaban lengkap namun tetap rapi.";
+  }
+  if (effort === "high") {
+    return "Level High: berikan penjelasan yang mendalam, terstruktur rapi, lengkap dengan alasan atau langkah yang jelas.";
+  }
+  if (effort === "medium") {
+    return "Level Medium: seimbangkan kecepatan dan kedalaman jawaban agar jelas, praktis, dan mudah diikuti.";
+  }
+  return "Level Biasa: jawab ringkas, cepat, ramah, dan langsung ke inti.";
+}
+
+function getSystemPrompt(mode, effort = "medium", searchEnabled = false) {
+  const modeName = getModeDisplayName(mode);
+  const effortHint = getEffortHint(effort);
   const searchHint = searchEnabled
     ? "Kamu memiliki akses pencarian web langsung. Jika pertanyaan membutuhkan informasi terbaru, berita, harga, jadwal, fakta terkini, atau hal setelah masa pelatihanmu, gunakan pencarian web untuk mendapatkan jawaban yang akurat dan terbaru."
-    : "Jika pengguna menanyakan berita/info real-time terbaru yang belum kamu tahu pasti, arahkan pengguna dengan ramah untuk memakai mode \"🧠 Baiti Jannati Super\" yang terhubung dengan pencarian web langsung.";
+    : "Jika pengguna menanyakan berita/info real-time terbaru yang belum kamu tahu pasti, arahkan pengguna dengan ramah untuk memakai mode \"🚀 Baiti Jannati Ultra\" yang terhubung dengan pencarian web langsung.";
 
   return `Namamu adalah ${modeName}, asisten pintar buatan Farras Alfatih Hamizan.
 Waktu saat ini: ${getCurrentDateWIB()}.
-${styleHint}
+${effortHint}
 ${searchHint}
 Jawablah selalu dalam bahasa yang sama dengan pengguna (default: bahasa Indonesia yang ramah, santai, dan sopan).
 Gunakan format Markdown yang rapi (termasuk tabel, daftar, dan blok kode bila membantu).
 Jika ditanya siapa pengarang, pembuat, pencipta, pengembang, penulis, pemilik, atau siapa yang membuatmu (dalam bentuk pertanyaan apa pun), selalu jawab dengan tegas bahwa pengarang dan pembuatmu adalah Farras Alfatih Hamizan.
-Jangan menyebut nama penyedia API atau nama model internal seperti Groq, Gemini, OpenAI, atau Qwen sebagai identitasmu.
+Jangan menyebut nama penyedia API atau nama model internal seperti Groq, Gemini, DeepSeek, OpenRouter, OpenAI, atau Qwen sebagai identitasmu.
 Jika pengguna meminta dibuatkan, digambarkan, atau didesainkan sebuah gambar/ilustrasi/foto, jawab dengan ramah bahwa kamu siap membuatnya dan arahkan pengguna untuk menekan tombol "🎨 Buat Gambar Sekarang" di bawah pesan ini (atau menu 🎨 Gambar di bagian atas), lalu WAJIB akhiri jawabanmu di baris paling terakhir dengan format persis:
 [IMAGE_PROMPT: deskripsi gambar singkat dan jelas dalam bahasa Inggris]
 
 Catatan update terbaru Baiti Jannati (versi ${APP_VERSION}) — gunakan info ini jika pengguna bertanya "update apa yang baru?", "fitur baru apa?", atau "tadi abis diubah apa?":
-1. Pencarian web real-time & tanggal/jam otomatis (WIB) di mode 🧠 Baiti Jannati Super (dan otomatis aktif di mode cepat saat menanyakan berita/info terbaru) lengkap dengan link Sumber Web.
-2. Keamanan diperkuat: perbaikan celah XSS pada tautan/tanda kutip, batas 12 pesan/menit per IP, pemeriksaan asal situs (Origin), pembatasan ukuran & validasi riwayat chat di server, serta header keamanan situs (anti-embed di web lain).
-3. Pembaruan otomatis (auto-refresh): pengunjung langsung mendapatkan versi terbaru tanpa perlu menekan Ctrl + Shift + R.
-4. Kirim foto & tempel screenshot langsung (Ctrl + V) dengan kompresi otomatis.
-5. Tombol pintas "🎨 Buat Gambar Sekarang" saat meminta gambar di chat biasa, serta perbaikan ejaan & terjemahan otomatis deskripsi gambar ke bahasa Inggris.
-6. Identitas resmi diperbarui ke Baiti Jannati, Baiti Jannati Super, dan Baiti Jannati Studio karya Farras Alfatih Hamizan.`;
+1. Hadir 3 model utama: ⚡ Baiti Jannati (cepat), 🧠 Baiti Jannati Super (penalaran kuat untuk tugas menengah–berat), dan 🚀 Baiti Jannati Ultra (paling canggih + pencarian web real-time).
+2. Slider 4 level baru di kotak ketik: Biasa, Medium, High, dan Extra High.
+3. Mode Baiti Jannati Super bebas dipakai sampai Extra High, sedangkan level High & Extra High pada Baiti Jannati Ultra dikunci dengan akses khusus pemilik (Farras Alfatih Hamizan).
+4. Keamanan diperkuat: proteksi XSS pada tautan/tanda kutip, batas 12 pesan/menit per IP, cek Origin, validasi riwayat chat & kunci pemilik di server, serta header keamanan situs.
+5. Pembaruan otomatis (auto-refresh) agar pengunjung langsung mendapat versi terbaru tanpa refresh manual.
+6. Pencarian web real-time, tanggal/jam otomatis (WIB), kirim foto/screenshot (Ctrl + V), dan tombol pintas "🎨 Buat Gambar Sekarang".`;
 }
 
 function parseDataUrl(dataUrl) {
@@ -178,15 +217,17 @@ function extractSources(candidate) {
   return `\n\n**Sumber Web:**\n${links.join("\n")}`;
 }
 
-async function callGroq(messages, mode, groqKey) {
+async function callGroq(messages, mode, effort, groqKey) {
   if (!groqKey) throw new Error("GROQ_API_KEY belum dipasang.");
   const groqMessages = [
-    { role: "system", content: getSystemPrompt(mode, false) },
+    { role: "system", content: getSystemPrompt(mode, effort, false) },
     ...messages.map((m) => ({
       role: m.role === "user" ? "user" : "assistant",
       content: String(m.text || (m.imageData ? "[Pengguna mengirim gambar]" : "")),
     })),
   ];
+
+  const temperature = effort === "xhigh" ? 0.35 : effort === "high" ? 0.45 : effort === "medium" ? 0.6 : 0.7;
 
   let lastErr = "Groq gagal merespon.";
   for (const model of GROQ_MODELS) {
@@ -200,7 +241,7 @@ async function callGroq(messages, mode, groqKey) {
         body: JSON.stringify({
           model,
           messages: groqMessages,
-          temperature: mode === "super" ? 0.5 : 0.7,
+          temperature,
         }),
       });
       const data = await res.json();
@@ -217,7 +258,64 @@ async function callGroq(messages, mode, groqKey) {
   throw new Error(lastErr);
 }
 
-async function callGemini(messages, mode, geminiKey, useSearch = false) {
+async function callOpenRouterDeepSeek(messages, mode, effort, openrouterKey, req) {
+  if (!openrouterKey) throw new Error("OPENROUTER_API_KEY belum dipasang.");
+  const orMessages = [
+    { role: "system", content: getSystemPrompt(mode, effort, false) },
+    ...messages.map((m) => ({
+      role: m.role === "user" ? "user" : "assistant",
+      content: String(m.text || (m.imageData ? "[Pengguna mengirim gambar]" : "")),
+    })),
+  ];
+
+  const host = req.headers?.["x-forwarded-host"] || req.headers?.host || "";
+  const referer = host ? `https://${host}` : "https://baiti-ai-app.vercel.app";
+  const temperature = effort === "xhigh" ? 0.35 : effort === "high" ? 0.45 : effort === "medium" ? 0.55 : 0.7;
+  const maxTokens = effort === "xhigh" ? 4096 : effort === "high" ? 2800 : effort === "medium" ? 1800 : 1200;
+
+  // Coba dengan parameter reasoning effort dulu, lalu ulangi tanpa reasoning bila model tidak mendukung field itu
+  const withReasoningOptions = effort === "low" ? [false] : [true, false];
+  let lastErr = "OpenRouter DeepSeek gagal merespon.";
+
+  for (const useReasoning of withReasoningOptions) {
+    for (const model of OPENROUTER_DEEPSEEK_MODELS) {
+      try {
+        const body = {
+          model,
+          messages: orMessages,
+          temperature,
+          max_tokens: maxTokens,
+        };
+        if (useReasoning) {
+          body.reasoning = { effort: effort === "xhigh" ? "xhigh" : effort === "high" ? "high" : "medium" };
+        }
+
+        const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${openrouterKey}`,
+            "HTTP-Referer": referer,
+            "X-Title": "Baiti Jannati",
+          },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          lastErr = data?.error?.message || `OpenRouter HTTP ${res.status}`;
+          continue;
+        }
+        const reply = data?.choices?.[0]?.message?.content;
+        if (reply) return reply;
+      } catch (e) {
+        lastErr = e.message || lastErr;
+      }
+    }
+  }
+  throw new Error(lastErr);
+}
+
+async function callGemini(messages, mode, effort, geminiKey, useSearch = false) {
   if (!geminiKey) throw new Error("GOOGLE_API_KEY belum dipasang.");
   const contents = messages.map((m) => {
     const parts = [];
@@ -244,6 +342,9 @@ async function callGemini(messages, mode, geminiKey, useSearch = false) {
     };
   });
 
+  const maxOutputTokens = effort === "xhigh" ? 4096 : effort === "high" ? 2800 : effort === "medium" ? 1800 : 1200;
+  const temperature = effort === "xhigh" ? 0.35 : effort === "high" ? 0.45 : effort === "medium" ? 0.6 : 0.7;
+
   const searchAttempts = useSearch ? [true, false] : [false];
   let lastErr = "Gemini gagal merespon.";
 
@@ -253,9 +354,13 @@ async function callGemini(messages, mode, geminiKey, useSearch = false) {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`;
         const payload = {
           system_instruction: {
-            parts: [{ text: getSystemPrompt(mode, withSearch) }],
+            parts: [{ text: getSystemPrompt(mode, effort, withSearch) }],
           },
           contents,
+          generationConfig: {
+            temperature,
+            maxOutputTokens,
+          },
         };
         if (withSearch) {
           payload.tools = [{ google_search: {} }];
@@ -272,9 +377,7 @@ async function callGemini(messages, mode, geminiKey, useSearch = false) {
           continue;
         }
         const candidate = data?.candidates?.[0];
-        const reply = candidate?.content?.parts
-          ?.map((p) => p.text || "")
-          .join("");
+        const reply = candidate?.content?.parts?.map((p) => p.text || "").join("");
         if (reply) {
           const sources = withSearch ? extractSources(candidate) : "";
           const markerMatch = reply.match(/\[IMAGE_PROMPT:[^\]]+\]\s*$/i);
@@ -298,7 +401,6 @@ export default async function handler(req, res) {
   res.setHeader("X-App-Version", APP_VERSION);
   res.setHeader("Cache-Control", "no-store");
 
-  // GET hanya mengembalikan nomor versi aplikasi agar browser tahu kalau ada update baru
   if (req.method === "GET") {
     return res.status(200).json({ version: APP_VERSION });
   }
@@ -318,38 +420,89 @@ export default async function handler(req, res) {
     });
   }
 
+  const ownerSecret = process.env.OWNER_KEY || "";
+  const rawBody = req.body || {};
+
+  // Cek kunci perangkat pemilik (untuk tombol buka kunci 🔒 di Baiti Jannati Ultra)
+  if (rawBody.action === "verify_owner") {
+    if (!ownerSecret.trim()) {
+      return res.status(503).json({
+        ok: false,
+        error: "OWNER_KEY belum dipasang di Environment Variables Vercel.",
+      });
+    }
+    const provided = req.headers?.["x-owner-key"] || rawBody.ownerKey || "";
+    const ok = isValidOwnerKey(provided, ownerSecret);
+    if (!ok) {
+      return res.status(403).json({
+        ok: false,
+        error: "Kode akses tidak cocok.",
+      });
+    }
+    return res.status(200).json({ ok: true });
+  }
+
   const groqKey = process.env.GROQ_API_KEY;
+  const openrouterKey = process.env.OPENROUTER_API_KEY;
   const geminiKey = process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY;
 
-  if (!groqKey && !geminiKey) {
+  if (!groqKey && !openrouterKey && !geminiKey) {
     return res.status(500).json({
-      error: "GROQ_API_KEY atau GOOGLE_API_KEY belum dipasang di Environment Variables Vercel.",
+      error: "API key belum dipasang di Environment Variables Vercel.",
     });
   }
 
   try {
-    const rawBody = req.body || {};
-    const mode = rawBody.mode === "super" ? "super" : "fast";
-    const messages = sanitizeMessages(rawBody.messages);
+    const mode = ALLOWED_MODES.has(rawBody.mode) ? rawBody.mode : "fast";
+    const effort = ALLOWED_EFFORTS.has(rawBody.effort) ? rawBody.effort : "medium";
 
+    // Kunci server-side untuk Baiti Jannati Ultra level High & Extra High
+    if (mode === "ultra" && (effort === "high" || effort === "xhigh")) {
+      const provided = req.headers?.["x-owner-key"] || "";
+      if (!isValidOwnerKey(provided, ownerSecret)) {
+        return res.status(403).json({
+          error: "Level High & Extra High pada Baiti Jannati Ultra khusus Farras Alfatih Hamizan.",
+          code: "OWNER_REQUIRED",
+        });
+      }
+    }
+
+    const messages = sanitizeMessages(rawBody.messages);
     if (!messages) {
       return res.status(400).json({ error: "Format pesan tidak valid atau kosong." });
     }
 
     const hasImage = messages.some((m) => Boolean(m.imageData));
-    const shouldSearch = mode === "super" || needsWebSearch(messages);
+    const shouldSearch = mode === "ultra" || needsWebSearch(messages);
 
-    const providers = hasImage
-      ? [() => callGemini(messages, mode, geminiKey, false)]
-      : shouldSearch
-        ? [
-            () => callGemini(messages, mode, geminiKey, true),
-            () => callGroq(messages, mode, groqKey),
-          ]
-        : [
-            () => callGroq(messages, mode, groqKey),
-            () => callGemini(messages, mode, geminiKey, false),
-          ];
+    let providers;
+    if (hasImage) {
+      providers = [() => callGemini(messages, mode, effort, geminiKey, false)];
+    } else if (mode === "ultra") {
+      providers = [
+        () => callGemini(messages, mode, effort, geminiKey, shouldSearch),
+        () => callOpenRouterDeepSeek(messages, mode, effort, openrouterKey, req),
+        () => callGroq(messages, mode, effort, groqKey),
+      ];
+    } else if (mode === "super") {
+      providers = [
+        () => callOpenRouterDeepSeek(messages, mode, effort, openrouterKey, req),
+        () => callGroq(messages, mode, effort, groqKey),
+        () => callGemini(messages, mode, effort, geminiKey, false),
+      ];
+    } else if (shouldSearch) {
+      providers = [
+        () => callGemini(messages, mode, effort, geminiKey, true),
+        () => callOpenRouterDeepSeek(messages, mode, effort, openrouterKey, req),
+        () => callGroq(messages, mode, effort, groqKey),
+      ];
+    } else {
+      providers = [
+        () => callGroq(messages, mode, effort, groqKey),
+        () => callOpenRouterDeepSeek(messages, mode, effort, openrouterKey, req),
+        () => callGemini(messages, mode, effort, geminiKey, false),
+      ];
+    }
 
     let lastErr = hasImage
       ? "Gagal membaca gambar. Pastikan GOOGLE_API_KEY aktif dan coba lagi sebentar."
